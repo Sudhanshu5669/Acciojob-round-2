@@ -1,8 +1,40 @@
-# Dellivery NDR rescue: pilot pack (v1.1) (India AI Open, Round 2, FDE Build)
+# Dellivery NDR rescue
 
-- client_brief.md: what Dellivery wants and the constraints.
-- kickoff_transcript.md: the kick-off call. Messy, like real ones.
-- ndr_events.jsonl: 2,000 NDR events as the TMS sandbox seeds them.
-- sample_conversations.jsonl: 300 customer conversations (English, Hindi, Hinglish, Tamil) with the gold outcome for each, for your eval harness. customer_turns are what the customer writes, in order; an empty list means the customer never replies.
+A chat agent that contacts customers after a failed delivery, agrees a fix with them, and writes it back to Dellivery's transport system (TMS) exactly once.
 
-TMS sandbox: https://d2fx6o52qv8n2b.cloudfront.net (docs at /). Create a key with POST /v1/sandbox/tenants. Each key gets its own copy of these 2,000 NDR events, with its own AWB and NDR id prefix and fresh attempt times.
+India AI Open, Round 2, FDE Build. See the [discovery note](docs/discovery.md) and [how the TMS behaves](docs/tms-notes.md).
+
+## Status
+
+| Feature | State |
+|---|---|
+| TMS client: retries, backoff, rate limit, pagination | Working, tested against the live sandbox |
+| Write-back: one booking even when the TMS loses its response | Working, tested against the live sandbox |
+| Shipment timeline | Write events are stored; no screen yet |
+| Conversation agent, grader endpoints, ops console | Not started |
+
+## Setup
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+cp .env.example .env   # then add your TMS key
+npm run dev            # http://localhost:3000
+npm test
+```
+
+With no `DATABASE_URL`, the app uses an embedded Postgres stored in `.data/`.
+
+## Files from the client
+
+- `client_brief.md` and `kickoff_transcript.md`: what Dellivery wants.
+- `ndr_events.jsonl`: 2,000 failed deliveries, as the sandbox seeds them.
+- `sample_conversations.jsonl`: 300 customer chats with the correct outcome for each.
+
+## AI usage log
+
+| Date | Tool | Used for |
+|---|---|---|
+| 23 Dec | Claude Code | Testing the TMS sandbox, drafting the discovery and TMS notes |
+| 24 Dec | Claude Code | Planning; writing the TMS client, write-back, fake TMS and tests |

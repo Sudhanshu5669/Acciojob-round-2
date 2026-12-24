@@ -1,6 +1,6 @@
 # How the TMS sandbox behaves
 
-Measured on 23 December 2026 (IST) with one sandbox key and about 150 calls. The official docs are one page, so this records what they leave out.
+Measured on 23 and 24 December 2026 (IST) with one sandbox key and about 200 calls. The official docs are one page, so this records what they leave out.
 
 ## Faults and limits
 
@@ -35,20 +35,18 @@ Rules for our client:
 
 | Call | Rejected | Accepted, so our code must guard |
 |---|---|---|
-| `reattempt` | Date outside today to +3 days, unknown slot (422). Opted-out customer (409) | Booking again over an existing slot, or after a confirmed return |
+| `reattempt` | Date outside today to +3 days, unknown slot, Sunday (422, code `SUNDAY`) | Booking again over an existing slot, or after a confirmed return. **A slot that has already passed today** |
 | `address` | Pincode not 6 digits, pincode not served, no `line1` (422) | No landmark, or a pincode from another city |
 | `payment-mode` | Anything but `prepaid` (422) | Repeats, each of which logs another payment link |
 | `rto` | | No reason, or repeats. The old `next_attempt` stays on the shipment |
 | `opt-out` | | Repeats |
 
 - An address update or prepaid switch leaves `next_attempt` empty. The parcel only moves once a slot is booked.
-- If a customer agrees a slot and also says STOP, book first. After the opt-out the booking is refused.
+- **An opt-out blocks every later booking, address, payment and return write** (409 `OPTED_OUT`). If a customer agrees a fix and also says STOP, write the fix first.
+- A confirmed return shows as status `RTO_CONFIRMED`, and a prepaid switch as `PREPAID_PENDING`.
 - `GET /v1/pincodes/{pincode}` separates `valid` from `serviceable`. For example, 110001 is valid but not served. A non-numeric value returns 404.
 - `/v1/webhooks` accepts any text as a URL, so a typo gives no error.
 
 ## Not tested yet
 
-- The no-Sunday rule. Today is Wednesday, so no Sunday falls inside the 3-day window until Thursday.
 - Webhook delivery, which needs a public address.
-- Whether the TMS accepts a slot that has already passed today.
-- Whether an opt-out also blocks address, payment or return updates.
