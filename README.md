@@ -47,7 +47,16 @@ With no `DATABASE_URL`, the app uses an embedded Postgres stored in `.data/`. On
 |---|---|
 | `npm test` | All tests. Needs no keys or network |
 | `npm run eval` | Plays 336 labelled chats through the real AI and a fake TMS. Takes about a minute and costs about ₹6 |
+| `npm run eval -- edge` | Runs the separate [50 edge cases](eval/edge_cases.jsonl) with the configured AI and a fake TMS. Prints results without changing the baseline report |
 | `npm run smoke -- https://your-app` | Plays the grader against a running app, then checks the real TMS |
+
+### Edge cases
+
+Use `npm run eval -- edge verbose` to see the replies for failed cases. Both edge commands use the configured AI key and incur API costs. The offline test suite checks dataset integrity without calling the model.
+
+Each JSONL line is a synthetic conversation. The clock starts on Monday 28 December 2026 at 11:00 IST. Each entry in `minutes_before_turn` advances the clock before that message, without running reminder jobs. Booking offsets count from the original Monday. Only `no_reply` cases explicitly run the reminder worker after the last message.
+
+Each list in `gold.writes_by_turn` specifies the exact TMS actions allowed on that turn, in order. An empty list forbids writes. This catches early bookings, duplicates and unwanted payment changes even if the final slot is correct. The harness also checks final shipment details, pending confirmations, handover reasons and silence after opt-out where specified.
 
 ## Deploying
 

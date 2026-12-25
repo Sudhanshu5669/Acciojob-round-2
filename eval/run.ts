@@ -4,6 +4,7 @@
  *
  *   npm run eval                 the 300 sample chats and our own harder ones
  *   npm run eval -- hard         only the harder ones
+ *   npm run eval -- edge         50 independent scenarios with per-turn write checks
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { PHRASES } from "../src/agent/replies.js";
@@ -18,23 +19,28 @@ import { FakeTms } from "../test/fake-tms.js";
 
 interface Sample {
   conversation_id: string;
+  scenario?: string;
+  minutes_before_turn?: number[];
   reason_code: string;
   language: Language;
   customer_turns: string[];
   gold: {
     action: string; day_offset?: number; slot?: string;
+    writes_by_turn?: string[][];
+    handover?: string;
     line1?: string; landmark?: string; pincode?: string; must_reject_pincode?: string | null;
   };
 }
 
 const read = (path: string): Sample[] => readFileSync(path, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 const onlyHard = process.argv.includes("hard");
-const sets = [
+const onlyEdge = process.argv.includes("edge");
+const sets = onlyEdge ? [{ name: "50 edge cases", samples: read("eval/edge_cases.jsonl") }] : [
   ...(onlyHard ? [] : [{ name: "300 sample chats", samples: read("sample_conversations.jsonl") }]),
   { name: "Our harder chats", samples: read("eval/hard_cases.jsonl") },
 ];
 
-// Monday 28 December 2026, 11:00 in India, so no expected day lands on a Sunday.
+// Day offsets always refer to this Monday at 11:00 IST, even when a case advances the clock.
 const MONDAY = new Date("2026-12-28T05:30:00Z");
 const HOUR = 60 * 60_000;
 const CONCURRENCY = 16;
@@ -73,32 +79,51 @@ async function play(sample: Sample): Promise<Outcome> {
   const ndr = tms.addShipment(sample.conversation_id, { reason_code: sample.reason_code });
   const { id } = (await service.start(account, ndr, "eval"))!;
   const replies: string[] = [];
-  for (const turn of sample.customer_turns) replies.push((await service.receive(id, turn)).join("\n"));
-
   const problems: string[] = [];
   const check = (ok: boolean, problem: string) => void (ok || problems.push(problem));
   const { gold } = sample;
+  for (const [index, turn] of sample.customer_turns.entries()) {
+    clock = new Date(clock.getTime() + (sample.minutes_before_turn?.[index] ?? 0) * 60_000);
+    const before = tms.saved.length;
+    replies.push((await service.receive(id, turn)).join("\n"));
+    const expected = gold.writes_by_turn?.[index];
+    if (expected) {
+      // Other conversations share the fake TMS and may write during this await.
+      const actual = tms.saved.slice(before).filter(({ awb }) => awb === sample.conversation_id).map(({ action }) => action);
+      check(JSON.stringify(actual) === JSON.stringify(expected),
+        `turn ${index + 1} wrote [${actual}], expected [${expected}]`);
+      if (gold.writes_by_turn!.slice(0, index).some((writes) => writes.includes("opt-out"))) {
+        check(replies[index] === "", `turn ${index + 1} spoke after STOP`);
+      }
+    }
+  }
   const shipment = tms.shipments.get(sample.conversation_id)!;
   const saved = tms.saved.filter(({ awb }) => awb === sample.conversation_id).map(({ action }) => action);
   const say = PHRASES[sample.language];
   const last = replies.at(-1) ?? "";
   const nothingSaved = () => check(saved.length === 0, `wrote ${saved.join(", ")}`);
 
-  switch (gold.action) {
-    case "reattempt": {
-      const expected = `${addDays(istNow(MONDAY).date, gold.day_offset!)} ${gold.slot}`;
-      const booked = shipment.next_attempt ? `${shipment.next_attempt.date} ${shipment.next_attempt.slot}` : "nothing";
-      check(booked === expected, `booked ${booked}, expected ${expected}`);
-      check(saved.filter((action) => action === "reattempt").length <= 1, "booked twice");
-      break;
+  if (gold.day_offset !== undefined) {
+    const expected = `${addDays(istNow(MONDAY).date, gold.day_offset)} ${gold.slot}`;
+    const booked = shipment.next_attempt ? `${shipment.next_attempt.date} ${shipment.next_attempt.slot}` : "nothing";
+    check(booked === expected, `booked ${booked}, expected ${expected}`);
+    if (!gold.writes_by_turn) check(saved.filter((action) => action === "reattempt").length <= 1, "booked twice");
+  }
+  if (gold.line1) {
+    check(saved.includes("address"), "address not saved");
+    for (const field of ["line1", "landmark", "pincode"] as const) {
+      check(same(shipment.address[field], gold[field]), `${field} is "${shipment.address[field]}", expected "${gold[field]}"`);
     }
+  }
+  if (gold.must_reject_pincode) check(replies.some((reply) => reply.includes(gold.must_reject_pincode!)), "didn't refuse the bad pincode");
+
+  switch (gold.action) {
+    case "reattempt":
     case "address_update":
-      check(saved.includes("address"), "address not saved");
-      for (const field of ["line1", "landmark", "pincode"] as const) {
-        check(same(shipment.address[field], gold[field]), `${field} is "${shipment.address[field]}", expected "${gold[field]}"`);
-      }
-      if (gold.must_reject_pincode) check(replies.some((reply) => reply.includes(gold.must_reject_pincode!)), "didn't refuse the bad pincode");
+    case "handover":
+    case "await_confirmation":
       break;
+    case "no_write": nothingSaved(); check(!!last, "no reply"); break;
     case "prepaid": check(shipment.payment_mode === "PREPAID_PENDING", "not switched to online payment"); break;
     case "rto": check(shipment.status === "RTO_CONFIRMED", `status is ${shipment.status}`); break;
     case "opt_out":
@@ -116,14 +141,23 @@ async function play(sample: Sample): Promise<Outcome> {
       break;
     default: problems.push(`unknown label ${gold.action}`);
   }
-  const [row] = await db.query<{ language: Language; outcome: string | null; handover: string | null; input_tokens: number; output_tokens: number; sent: number }>(
-    `select language, outcome, handover, input_tokens, output_tokens,
+  const [row] = await db.query<{
+    language: Language; outcome: string | null; handover: string | null; awaiting: boolean;
+    input_tokens: number; output_tokens: number; sent: number; reminders: number;
+  }>(
+    `select language, outcome, handover, state->>'proposal' is not null as awaiting, input_tokens, output_tokens,
+       (select count(*)::int from shipment_events where tenant = c.tenant and awb = c.awb and type = 'REMINDER_SENT') as reminders,
        (select count(*)::int from messages where conversation_id = c.id and sender = 'agent') as sent
      from conversations c where id = $1`, [id],
   );
-  if (gold.action === "no_reply") check(row!.handover === "NO_REPLY" && row!.sent === 2, "not one reminder, then the desk");
+  if (gold.action === "handover") check(row!.handover === gold.handover, `handover was ${row!.handover}, expected ${gold.handover}`);
+  if (gold.action === "await_confirmation") check(row!.awaiting && !!last, "missing confirmation request");
+  if (gold.action === "no_reply") {
+    nothingSaved();
+    check(row!.handover === "NO_REPLY" && row!.reminders === 1 && row!.sent === 2 + replies.length, "not one reminder, then the desk");
+  }
   // "STOP" says nothing about language, and silence says less.
-  else if (!(gold.action === "opt_out" && /^stop$/i.test(sample.customer_turns[0]!))) {
+  if (replies.length && !(gold.action === "opt_out" && /^stop$/i.test(sample.customer_turns[0]!))) {
     check(row!.language === sample.language, `replied in ${row!.language}, expected ${sample.language}`);
   }
   const cost = (row!.input_tokens * config.usdPerMillionInput + row!.output_tokens * config.usdPerMillionOutput) / 1e6 * config.rupeesPerUsd;
@@ -167,12 +201,12 @@ for (const { name, samples } of sets) {
   print(`AI cost: ₹${cost.toFixed(2)} for ${samples.length} chats, or **${perRescue} per rescued shipment** (${rescued} confirmed reattempts). WhatsApp message fees are not included.\n`);
   for (const { sample, problems, replies } of outcomes.filter((outcome) => outcome.problems.length > 0)) {
     failures++;
-    print(`- **${sample.conversation_id}** ${JSON.stringify(sample.customer_turns)}: ${problems.join("; ")}`);
+    print(`- **${sample.conversation_id}** ${sample.scenario ?? JSON.stringify(sample.customer_turns)}: ${problems.join("; ")}`);
     if (process.argv.includes("verbose")) console.log(replies);
   }
   print();
 }
 print(`Average AI response: ${(aiMs / aiCalls / 1000).toFixed(1)} s over ${aiCalls} calls.`);
-if (!onlyHard) writeFileSync("docs/eval-results.md", `${report.join("\n")}\n`);
+if (!onlyHard && !onlyEdge) writeFileSync("docs/eval-results.md", `${report.join("\n")}\n`);
 await db.close();
 process.exit(failures > 0 ? 1 : 0);
