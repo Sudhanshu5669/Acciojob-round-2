@@ -76,6 +76,16 @@ export class TmsClient {
     return this.orNullIfMissing(this.request<PincodeInfo>("GET", `/v1/pincodes/${encodeURIComponent(pincode)}`));
   }
 
+  /** Asks the TMS to call us about new failed deliveries. It drops some, so we poll as well. */
+  async registerWebhook(url: string): Promise<void> {
+    await this.request("POST", "/v1/webhooks", { body: { url }, priority: "background" });
+  }
+
+  /** Creates a test delivery. Sandbox only. */
+  createSandboxNdr(details: { reason_code: string; language?: string; customer_name: string }): Promise<NdrEvent> {
+    return this.request("POST", "/v1/sandbox/ndr", { body: details });
+  }
+
   /**
    * Sends one change. The idempotency key is a required argument on purpose: without it
    * the TMS saves every retry, and the courier gets the same parcel twice.
