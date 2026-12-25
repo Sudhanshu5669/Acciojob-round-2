@@ -20,7 +20,8 @@ export const SAFE_WORDS = new Set([
     thank thanks that the their them then there these they thing this thursday time to today tomorrow tonight too town try
     tuesday under until up update updated upi us wait want was we wednesday week weekend well went were what when where
     which while who whom why will with within without wont work working works would write wrong yeah yep yes yesterday
-    yet you your zip behind opposite opp beside adjacent above below address addr location discount free`),
+    yet you your zip behind opposite opp beside adjacent above below address addr location discount free accept offer cashback useless idiot idiots stupid worst
+    company hell waste wasting service pathetic fraud scam human agent manager care talk speak`),
   ...words(`
     aa aaj aaja aajao aana aao aap aapka aapke aapko ab abhi accha acha achha agar aisa aisi apna apne aur aya aye baad baar
     baat bad badal badlo bagal bahar bas batao bata bataya baje band beech bhai bhaiya bhaiyya bhej bhejo bhejna bhejiye bhejdo bhi
