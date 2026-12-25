@@ -52,6 +52,8 @@ With no `DATABASE_URL`, the app uses an embedded Postgres stored in `.data/`. On
 
 ### Edge cases
 
+**First run: 48 of 50**, before anything was changed in response to these chats, so this is our fairest estimate for new customers. After fixing what they exposed, three runs gave 50, 50 and 49. The one miss was the model overlooking "this" in "this afternoon", after which the agent asked for the day.
+
 Use `npm run eval -- edge verbose` to see the replies for failed cases. Both edge commands use the configured AI key and incur API costs. The offline test suite checks dataset integrity without calling the model.
 
 Each JSONL line is a synthetic conversation. The clock starts on Monday 28 December 2026 at 11:00 IST. Each entry in `minutes_before_turn` advances the clock before that message, without running reminder jobs. Booking offsets count from the original Monday. Only `no_reply` cases explicitly run the reminder worker after the last message.
@@ -75,6 +77,7 @@ Any host that keeps one Node process running will do. Build with `npm run build`
 | 23 Dec | Claude Code | Testing the TMS sandbox, drafting the discovery and TMS notes |
 | 24 Dec | Claude Code | Planning; writing the TMS client, write-back, fake TMS and tests |
 | 25 Dec | Claude Code | Writing the agent, masking, conversation service, web pages, tests, evaluation and docs |
+| 26 Dec | Claude Code | Running the 50 edge cases and fixing what they exposed |
 | In the product | OpenAI `gpt-6-luna` | Reading customer messages into a form. It never writes replies or decides actions |
 
-Checked by running it: 300 sample chats and 36 harder ones against the real model, and live chats against the TMS sandbox. That turned up problems reading the code had not, such as an address without a pincode reaching the AI unmasked, and "don't bother me" being treated as an opt-out.
+Checked by running it: 300 sample chats and 36 harder ones against the real model, and live chats against the TMS sandbox. That turned up problems reading the code had not, such as an address without a pincode reaching the AI unmasked, and "don't bother me" being treated as an opt-out. The edge cases added two more: masking hid requests for a person in Hindi and Tamil, and "yes, tomorrow evening" was asked again instead of booked.
