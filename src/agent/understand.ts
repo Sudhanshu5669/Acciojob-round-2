@@ -1,6 +1,6 @@
 import type { Slot } from "../tms/types.js";
 import { addDays, istNow, weekday } from "./calendar.js";
-import { maskMessage } from "./mask.js";
+import { maskMessage, type Masked } from "./mask.js";
 
 export const LANGUAGES = ["en", "hi", "hinglish", "ta"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -82,14 +82,14 @@ const properties = {
   date: { type: ["string", "null"], description: "Delivery day they want, as YYYY-MM-DD from the calendar. null if no day is mentioned. Never guess." },
   slot: oneOf(["morning", "afternoon", "evening", "any"], "Time they want. Before 12:00 is morning, 12:00 to 15:59 is afternoon, 16:00 or later or 'night' is evening. any = they said any time works. null if not mentioned."),
   address_line1: labels("Labels of the house, building, street and area in the NEW address, in order. Empty if none."),
-  address_landmark: labels("Labels of the landmark: a place their home is near, opposite or behind. Empty if none."),
+  address_landmark: labels("The ONE label of the landmark: the place next to words like near, opposite, behind, ke paas, ke peeche, அருகில். Everything else in the address belongs in line1. Empty if none."),
   address_pincode: { type: ["string", "null"], description: "Label of the pincode they want used, such as [PIN1]." },
   address_city: { type: ["string", "null"], description: "Label of the city in the new address, such as [CITY1]." },
   saved_address_is_right: flag("They say the address we already have is correct."),
   pays_online: flag("They want to pay online, by UPI, card or link, instead of cash. Asking whether they can counts."),
   refuses: flag("They do not want this parcel: cancel, return, never ordered it. Not merely unavailable on a day."),
   never_ordered: flag("They say they did not place this order."),
-  opt_out: flag("They ask us to stop sending messages, such as 'stop bhejna band karo' or 'do not message me'. Anger alone ('stop wasting my time', 'why do you keep messaging') is NOT opting out."),
+  opt_out: flag("They ask us to stop MESSAGES or contact, such as 'stop bhejna band karo', 'do not message me' or 'मैसेज मत भेजो'. It must be about messages. General annoyance is abusive, NOT opting out: 'stop wasting my time', 'don't bother me', 'परेशान मत करो', 'why do you keep messaging'."),
   abusive: flag("Insults, swearing or angry complaints at us."),
   asks_money_off: flag("Asks for a discount, refund, cashback, free delivery or compensation."),
   off_topic: flag("About something unrelated to this delivery, such as cricket or shopping advice."),
@@ -123,7 +123,8 @@ export function openAiReader(options: OpenAiOptions): Understand {
     const plain = readPlainReply(message, context.awaitingYes);
     if (plain) return { meaning: plain, usage: { inputTokens: 0, outputTokens: 0 } };
 
-    const { text, reveal } = maskMessage(message, context);
+    const masked = maskMessage(message, context);
+    const { text } = masked;
     const request = JSON.stringify({
       model,
       store: false,
@@ -146,7 +147,7 @@ export function openAiReader(options: OpenAiOptions): Understand {
         if (!response.ok) throw new Error(`OpenAI returned ${response.status}`);
         const body = (await response.json()) as ChatCompletion;
         return {
-          meaning: toMeaning(JSON.parse(body.choices[0]!.message.content!), message, reveal),
+          meaning: toMeaning(JSON.parse(body.choices[0]!.message.content!), message, masked),
           usage: { inputTokens: body.usage.prompt_tokens, outputTokens: body.usage.completion_tokens },
         };
       } catch (error) {
@@ -179,7 +180,11 @@ function describe({ now, lastAsked }: TurnContext): string {
   return `CALENDAR (it is about ${hour}:00 now):\n${calendar.join("\n")}\n\nOUR LAST QUESTION: ${lastAsked}`;
 }
 
-function toMeaning(form: Record<string, any>, message: string, reveal: (labels: string[]) => string | null): Understanding {
+function toMeaning(form: Record<string, any>, message: string, { reveal, landmark: certain }: Masked): Understanding {
+  // A landmark is one place. We trust "near X" over the AI, then its last guess.
+  const parts: string[] = [...form.address_line1, ...form.address_landmark];
+  const landmark = certain && parts.includes(certain) ? certain : form.address_landmark.at(-1);
+  const line1 = parts.filter((label) => label !== landmark);
   const pincode = form.address_pincode ? reveal([form.address_pincode]) : null;
   return {
     language: languageOf(message, form.language),
@@ -187,8 +192,8 @@ function toMeaning(form: Record<string, any>, message: string, reveal: (labels: 
     date: /^\d{4}-\d{2}-\d{2}$/.test(form.date ?? "") && !Number.isNaN(Date.parse(form.date)) ? form.date : null,
     slot: form.slot,
     address: {
-      line1: reveal(form.address_line1),
-      landmark: reveal(form.address_landmark),
+      line1: reveal(line1),
+      landmark: landmark ? reveal([landmark]) : null,
       pincode: pincode?.replace(/\s/g, "") ?? null,
       city: form.address_city ? reveal([form.address_city]) : null,
     },

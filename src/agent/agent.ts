@@ -177,16 +177,16 @@ class Turn {
     if (meaning.refuses && !meaning.date && !meaning.slot) return this.proposeReturn();
     if (state.proposal) {
       if (saysYes && !news) return this.carryOut();
-      if (news) return this.moveForward(saysYes);
+      if (news) return this.moveForward();
       if (meaning.answer === "no") return this.rejectProposal();
       return this.repeatQuestion();
     }
-    if (news) return this.moveForward(false);
+    if (news) return this.moveForward();
     if (meaning.answer === "no" && state.asked === "opening" && this.ndr.reason_code === "CUSTOMER_REFUSED") return this.proposeReturn();
     if (meaning.asksMoneyOff || (saysYes && state.asked === "options") || (saysYes && state.asked === "opening" && this.ndr.reason_code === "COD_NOT_READY")) {
       return this.settled() ? undefined : this.askOptions();
     }
-    if (saysYes && !this.settled()) return this.moveForward(false);
+    if (saysYes && !this.settled()) return this.moveForward();
     if (meaning.answer === "no" && !this.settled()) return this.askOptions();
     return this.repeatQuestion();
   }
@@ -213,7 +213,7 @@ class Turn {
   // --- Deciding what comes next ----------------------------------------------------------------
 
   /** Checks what we have, then asks for what is missing or reads it all back. */
-  private async moveForward(saidYes: boolean): Promise<void> {
+  private async moveForward(): Promise<void> {
     const { state, say } = this;
     const { draft } = state;
     const previous = state.proposal;
@@ -240,8 +240,8 @@ class Turn {
       if (state.booked) return this.finish(say.thanks);
       return this.needsAddress() ? this.ask("address", say.askAddress) : this.ask("slot", say.askSlot);
     }
-    // "Yes, tomorrow evening" repeats what we read back, so it is a plain yes.
-    if (saidYes && previous && JSON.stringify(previous.writes.map((p) => p.write)) === JSON.stringify(writes)) {
+    // Repeating exactly what we read back ("yes, tomorrow evening") is a yes.
+    if (previous && this.meaning.answer !== "no" && JSON.stringify(previous.writes.map((p) => p.write)) === JSON.stringify(writes)) {
       state.proposal = previous;
       return this.carryOut();
     }
