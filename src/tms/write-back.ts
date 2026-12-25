@@ -51,6 +51,11 @@ export class WriteBack {
     return { status: row.status, errorCode: row.error_code };
   }
 
+  async statusOf(ids: string[]): Promise<WriteStatus[]> {
+    const rows = await this.db.query<{ status: WriteStatus }>(`select status from tms_writes where id = any($1)`, [ids]);
+    return rows.map((row) => row.status);
+  }
+
   /** Picks up writes left over from a TMS outage or a restart, using their original keys. */
   async resumePending(): Promise<void> {
     const rows = await this.db.query<{ awb: string }>(
@@ -81,7 +86,7 @@ export class WriteBack {
          where tenant = $1 and awb = $2 and status = 'pending' and id <> $3 and kind = any($4)`,
         [this.tenant, awb, id, REPLACES[write.kind]],
       );
-      await addEvent(tx, awb, "WRITE_REQUESTED", { decision: id, kind: write.kind });
+      await addEvent(tx, this.tenant, awb, "WRITE_REQUESTED", { decision: id, kind: write.kind });
     });
   }
 
@@ -112,7 +117,7 @@ export class WriteBack {
       if (error instanceof TmsRejectedError) return await this.settle(row, "rejected", error.code);
       if (error instanceof TmsUnavailableError) {
         // Unknown outcome. It stays pending and is resent later with the same key.
-        return await addEvent(this.db, row.awb, "WRITE_DELAYED", { decision: row.id, reason: error.lastFailure });
+        return await addEvent(this.db, this.tenant, row.awb, "WRITE_DELAYED", { decision: row.id, reason: error.lastFailure });
       }
       throw error;
     }
@@ -138,7 +143,7 @@ export class WriteBack {
         [row.id, status, errorCode],
       );
       if (settled.length === 0) return; // Superseded while it was being sent.
-      await addEvent(tx, row.awb, `WRITE_${status.toUpperCase()}`, {
+      await addEvent(tx, this.tenant, row.awb, `WRITE_${status.toUpperCase()}`, {
         decision: row.id,
         kind: row.payload.kind,
         ...(errorCode ? { errorCode } : {}),
@@ -186,8 +191,10 @@ function isApplied({ awb, payload }: WriteRow, shipment: Shipment): boolean {
   }
 }
 
-async function addEvent(db: Queryable, awb: string, type: string, detail: object): Promise<void> {
-  await db.query(`insert into shipment_events (awb, type, detail) values ($1, $2, $3)`, [
+/** Adds one line to a shipment's timeline. Never put personal data in the detail. */
+export async function addEvent(db: Queryable, tenant: string, awb: string, type: string, detail: object = {}): Promise<void> {
+  await db.query(`insert into shipment_events (tenant, awb, type, detail) values ($1, $2, $3, $4)`, [
+    tenant,
     awb,
     type,
     JSON.stringify(detail),
