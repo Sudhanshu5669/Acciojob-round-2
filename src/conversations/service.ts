@@ -302,16 +302,21 @@ export class ConversationService {
 
   /** Resends writes the TMS hasn't confirmed, then updates the chats that were waiting for them. */
   async retryPendingWrites(): Promise<void> {
-    for (const tenant of [...this.tenantsWithPendingWrites]) {
-      const { writeBack } = await this.accounts.forTenant(tenant);
-      await writeBack.resumePending();
-      const waiting = await this.db.query<{ id: string }>(
-        `select id from conversations where tenant = $1 and state->'waitingFor' <> '[]'::jsonb`, [tenant],
-      );
-      for (const { id } of waiting) await this.withLock(id, () => this.settleWaiting(id));
-      const left = await this.db.query(`select 1 from tms_writes where tenant = $1 and status = 'pending' limit 1`, [tenant]);
-      if (left.length === 0) this.tenantsWithPendingWrites.delete(tenant);
-    }
+    // Separately, so one broken account can't hold up the others.
+    const results = await Promise.allSettled([...this.tenantsWithPendingWrites].map((tenant) => this.retryFor(tenant)));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
+  }
+
+  private async retryFor(tenant: string): Promise<void> {
+    const { writeBack } = await this.accounts.forTenant(tenant);
+    await writeBack.resumePending();
+    const waiting = await this.db.query<{ id: string }>(
+      `select id from conversations where tenant = $1 and state->'waitingFor' <> '[]'::jsonb`, [tenant],
+    );
+    for (const { id } of waiting) await this.withLock(id, () => this.settleWaiting(id));
+    const left = await this.db.query(`select 1 from tms_writes where tenant = $1 and status = 'pending' limit 1`, [tenant]);
+    if (left.length === 0) this.tenantsWithPendingWrites.delete(tenant);
   }
 
   private async settleWaiting(id: string): Promise<void> {
