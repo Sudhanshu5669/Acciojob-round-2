@@ -12,7 +12,8 @@
     "start": "node --env-file-if-exists=.env dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "eval": "tsx eval/run.ts"
+    "eval": "tsx eval/run.ts",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
