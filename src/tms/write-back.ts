@@ -110,9 +110,11 @@ export class WriteBack {
   }
 
   private async send(row: WriteRow): Promise<void> {
+    let replayed: boolean;
     try {
       const response = await this.client.write(row.awb, row.payload, row.id);
-      if (!isApplied(row, response)) return await this.settle(row, "mismatch");
+      if (!isApplied(row, response.shipment)) return await this.settle(row, "mismatch");
+      replayed = response.replayed;
     } catch (error) {
       if (error instanceof TmsRejectedError) return await this.settle(row, "rejected", error.code);
       if (error instanceof TmsUnavailableError) {
@@ -122,8 +124,10 @@ export class WriteBack {
       throw error;
     }
 
-    // A replayed key returns the original response even if the TMS has since changed,
-    // so only a fresh read proves what the courier will see.
+    // A first answer is the truth. A replayed one is a memory, and the TMS may have changed
+    // since, so then only a fresh read proves what the courier will see. Reading back every
+    // time would double our calls, and the TMS allows only 30 a minute.
+    if (!replayed) return await this.settle(row, "confirmed", null, { verified: true });
     let verified = true;
     try {
       const shipment = await this.client.getShipment(row.awb);

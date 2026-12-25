@@ -27,17 +27,30 @@ export interface TmsClientOptions {
   baseBackoffMs?: number;
 }
 
+export interface WriteResponse {
+  shipment: Shipment;
+  /**
+   * True when this may be the TMS repeating its first reply to this idempotency key, so the
+   * shipment may have changed since. It says so in a header, but we also assume it after a retry.
+   */
+  replayed: boolean;
+}
+
 interface RequestOptions {
   body?: unknown;
+  onSuccess?: (response: Response, failedAttempts: number) => void;
   idempotencyKey?: string;
   priority?: Priority;
 }
 
+const PINCODE_CACHE_MS = 60 * 60_000;
 const MAX_BACKOFF_MS = 5_000;
 const MAX_RATE_LIMIT_WAITS = 5;
 
 export class TmsClient {
   private readonly opts: Required<TmsClientOptions>;
+  /** Coverage rarely changes, and every call saved is one more for customers. */
+  private readonly pincodes = new Map<string, { info: PincodeInfo | null; until: number }>();
 
   constructor(options: TmsClientOptions) {
     this.opts = {
@@ -72,8 +85,12 @@ export class TmsClient {
   }
 
   /** Null means the TMS doesn't recognise it as a pincode at all. */
-  getPincode(pincode: string): Promise<PincodeInfo | null> {
-    return this.orNullIfMissing(this.request<PincodeInfo>("GET", `/v1/pincodes/${encodeURIComponent(pincode)}`));
+  async getPincode(pincode: string): Promise<PincodeInfo | null> {
+    const cached = this.pincodes.get(pincode);
+    if (cached && cached.until > Date.now()) return cached.info;
+    const info = await this.orNullIfMissing(this.request<PincodeInfo>("GET", `/v1/pincodes/${encodeURIComponent(pincode)}`));
+    this.pincodes.set(pincode, { info, until: Date.now() + PINCODE_CACHE_MS });
+    return info;
   }
 
   /** Asks the TMS to call us about new failed deliveries. It drops some, so we poll as well. */
@@ -90,10 +107,16 @@ export class TmsClient {
    * Sends one change. The idempotency key is a required argument on purpose: without it
    * the TMS saves every retry, and the courier gets the same parcel twice.
    */
-  write(awb: string, write: TmsWrite, idempotencyKey: string): Promise<Shipment> {
+  async write(awb: string, write: TmsWrite, idempotencyKey: string): Promise<WriteResponse> {
     if (!idempotencyKey) throw new Error("A TMS write needs an idempotency key");
     const { path, body } = toRequest(write);
-    return this.request("POST", `/v1/shipments/${encodeURIComponent(awb)}/${path}`, { body, idempotencyKey });
+    let replayed = false;
+    const shipment = await this.request<Shipment>("POST", `/v1/shipments/${encodeURIComponent(awb)}/${path}`, {
+      body,
+      idempotencyKey,
+      onSuccess: ({ headers }, failedAttempts) => (replayed = failedAttempts > 0 || headers.get("idempotent-replay") === "true"),
+    });
+    return { shipment, replayed };
   }
 
   private async request<T>(method: "GET" | "POST", path: string, options: RequestOptions = {}): Promise<T> {
@@ -115,7 +138,10 @@ export class TmsClient {
           limiter.pauseFor(retryAfterMs(response));
           continue;
         }
-        if (response.ok) return JSON.parse(text) as T;
+        if (response.ok) {
+          options.onSuccess?.(response, attempts);
+          return JSON.parse(text) as T;
+        }
         if (response.status < 500) throw rejection(response.status, text);
         failure = `HTTP ${response.status}`;
       } catch (error) {

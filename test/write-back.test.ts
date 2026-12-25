@@ -129,3 +129,36 @@ test.each<TmsWrite>([
   expect((await writeBack.submit(randomUUID(), "A1", write)).status).toBe("confirmed");
   expect(tms.saved).toHaveLength(1);
 });
+
+describe("reading back", () => {
+  const reads = () => tms.calls.filter(({ method }) => method === "GET").length;
+
+  test("is skipped when the TMS answers the first time, to save calls for customers", async () => {
+    await writeBack.submit(randomUUID(), "A1", book("2026-12-28", "evening"));
+    expect(reads()).toBe(0);
+  });
+
+  test("happens after a retry, and catches a shipment that changed in between", async () => {
+    const real = tms.fetch;
+    let posts = 0;
+    const client = new TmsClient({
+      baseUrl: "http://tms.test", apiKey: "k", baseBackoffMs: 1,
+      fetch: (async (url: string, init: RequestInit) => {
+        // Between our first try and the retry, someone else moves the delivery.
+        if (init.method === "POST" && ++posts === 2) tms.shipments.get("A1")!.next_attempt = { date: "2026-12-29", slot: "morning" };
+        return real(url, init);
+      }) as typeof fetch,
+    });
+    tms.failNext("POST", "lost");
+    const result = await new WriteBack(db, client, "test").submit(randomUUID(), "A1", book("2026-12-28", "evening"));
+    expect(reads()).toBe(1);
+    expect(result.status).toBe("mismatch");
+  });
+});
+
+test("a pincode is looked up once", async () => {
+  const client = new TmsClient({ baseUrl: "http://tms.test", apiKey: "k", fetch: tms.fetch });
+  await client.getPincode("560038");
+  await client.getPincode("560038");
+  expect(tms.calls).toHaveLength(1);
+});

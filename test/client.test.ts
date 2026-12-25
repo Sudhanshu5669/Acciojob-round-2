@@ -53,7 +53,7 @@ test("waits for Retry-After on a 429, then succeeds", async () => {
   expect((await request)?.awb).toBe("A1");
 });
 
-test("refuses to write without an idempotency key", () => {
-  expect(() => client.write("A1", { kind: "prepaid" }, "")).toThrow("idempotency key");
+test("refuses to write without an idempotency key", async () => {
+  await expect(client.write("A1", { kind: "prepaid" }, "")).rejects.toThrow("idempotency key");
   expect(tms.calls).toHaveLength(0);
 });

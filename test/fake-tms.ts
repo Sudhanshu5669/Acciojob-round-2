@@ -67,10 +67,10 @@ export class FakeTms {
         init.signal?.addEventListener("abort", () => reject(init.signal!.reason));
       });
     }
-    return reply(result.status, result.body);
+    return reply(result.status, result.body, result.replayed ? { "idempotent-replay": "true" } : {});
   }) as typeof fetch;
 
-  private get(url: URL): { status: number; body: unknown } {
+  private get(url: URL): Result {
     const [, , resource, id] = url.pathname.split("/");
     if (resource === "shipments") {
       const shipment = this.shipments.get(id!);
@@ -97,10 +97,10 @@ export class FakeTms {
     };
   }
 
-  private post(path: string, rawBody: string, key: string | null): { status: number; body: unknown } {
+  private post(path: string, rawBody: string, key: string | null): Result {
     // Like the real one: a known key returns the first reply, even if this request differs.
     const replay = key ? this.replies.get(key) : undefined;
-    if (replay) return replay;
+    if (replay) return { ...replay, replayed: true };
     const [, , , awb, action] = path.split("/");
     const result = this.apply(awb!, action!, JSON.parse(rawBody));
     if (key && result.status === 200) this.replies.set(key, structuredClone(result));
@@ -128,6 +128,12 @@ export class FakeTms {
     this.saved.push({ awb, action, detail: Object.values(body).join(" ") });
     return { status: 200, body: shipment };
   }
+}
+
+interface Result {
+  status: number;
+  body: unknown;
+  replayed?: boolean;
 }
 
 const errorBody = (code: string) => ({ error: { code, message: code } });
