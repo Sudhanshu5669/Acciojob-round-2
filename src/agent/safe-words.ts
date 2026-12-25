@@ -21,7 +21,8 @@ export const SAFE_WORDS = new Set([
     tuesday under until up update updated upi us wait want was we wednesday week weekend well went were what when where
     which while who whom why will with within without wont work working works would write wrong yeah yep yes yesterday
     yet you your zip behind opposite opp beside adjacent above below address addr location discount free accept offer cashback useless idiot idiots stupid worst
-    company hell waste wasting service pathetic fraud scam human agent manager care talk speak`),
+    company hell waste wasting service pathetic fraud scam human agent manager care talk speak talking speaking real staff executive
+    operator representative connect transfer directly`),
   ...words(`
     aa aaj aaja aajao aana aao aap aapka aapke aapko ab abhi accha acha achha agar aisa aisi apna apne aur aya aye baad baar
     baat bad badal badlo bagal bahar bas batao bata bataya baje band beech bhai bhaiya bhaiyya bhej bhejo bhejna bhejiye bhejdo bhi
@@ -34,20 +35,25 @@ export const SAFE_WORDS = new Set([
     pichhe piche poora pura purana raat rakh rakho rahega rahenge raha rahe rahi rahta rahte rehta rehte rahunga rupaye sab sahab
     sahi saamne samne sakta sakte sakti se shaam sham shaniwar sir somwar subah subeh sunday tab tak teen thik theek tha the thi
     thoda to toh tum tumhara tarikh upar neeche niche uska usko vapas wahan wahi waha waala wala wale wali wapas wo woh ye yeh yaar
-    yahan yaha hai hain hi honge nikat theekh sahihai`),
+    yahan yaha hai hain hi honge nikat theekh sahihai insaan insan aadmi karmchari karwao karwa karvao karao kara karaiye karni
+    unhe unhi unko seedhe batana bataunga bataungi`),
   ...words(`
     है हैं हूँ हूं था थी थे हो होगा होगी हुआ का की के को से में मे पर पे ने और या भी ही तो अब आज कल परसों परसो सुबह दोपहर शाम रात को बजे
     दिन बाद पहले यह ये वह वो वे इस उस मेरा मेरी मेरे मुझे मैं मैंने हम हमारा हमें आप आपका आपको कृपया धन्यवाद माफ़ माफ कीजिए कीजिये करें करो कर
     दो दें दीजिए दीजिये दे भेज भेजो भेजें भेजिए भेजना आ आइए आओ आएं जाइए जाओ जाए ले लें लो लूँगा लूंगा चाहिए नहीं नही ना न मत हाँ हां जी सही ठीक
     गलत ग़लत पता नया नयी पुराना पूरा घर मकान-का नंबर नम्बर नं पिन पिनकोड कोड लैंडमार्क पास नजदीक नज़दीक निकट सामने पीछे बगल ऊपर नीचे शहर
     बदल बदलो बदलना बदलें अधूरा था। है। हैं। लिख लिखा लिखें नोट कॉल फोन फ़ोन बंद ऑर्डर पार्सल डिलीवरी डिलिवरी पैसे नकद ऑनलाइन भुगतान लिंक
-    क्या कब कहाँ कैसे क्यों कौन सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार इतवार अपना अपने नाम एक वापस रद्द`),
+    क्या कब कहाँ कैसे क्यों कौन सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार इतवार अपना अपने नाम एक वापस रद्द
+    किसी कोई इंसान इन्सान आदमी व्यक्ति कर्मचारी एजेंट मैनेजर स्टाफ बात करनी करना कराइए कराइये कराओ करवाइए करवाओ करवा करा जोड़िए
+    सीधे उन्हें उन्हीं उनको बताना बताऊँगा बताऊंगा बताऊँगी बताऊंगी चाहता चाहती`),
   ...words(`
     ஆம் ஆமாம் இல்லை சரி தவறு தவறானது முகவரி என் எனது என்னுடைய நான் எனக்கு நீங்கள் உங்கள் அருகில் அருகே பக்கத்தில் எதிரில் எதிரே பின்னால் முன்னால்
     பின்கோடு பின் கோடு லேண்ட்மார்க் அடையாளம் வீடு வீட்டு எண் நம்பர் இன்று நாளை மறுநாள் நாளைக்கு காலை காலையில் மதியம் மாலை மாலையில் இரவு
     வாருங்கள் வாங்க அனுப்புங்கள் அனுப்பு அனுப்பவும் கொடுங்கள் வேண்டும் வேண்டாம் மன்னிக்கவும் நன்றி இது அது தான் புதிய பழைய சரியான மாற்றவும்
     மாற்றுங்கள் மாற்று பெயர் நகரம் ஒரு மற்றும் போன் பார்சல் டெலிவரி ஆர்டர் பணம் ஆன்லைனில் ஞாயிறு திங்கள் செவ்வாய் புதன் வியாழன் வெள்ளி சனி
-    கிழமை முழு இதோ உள்ளது இருக்கு இருக்கிறது ஆகும்`),
+    கிழமை முழு இதோ உள்ளது இருக்கு இருக்கிறது ஆகும் முகவரியை யாராவது யாரிடமாவது ஒருவர் ஒருவரை ஒருவரிடம் ஊழியர் ஊழியரை ஊழியரிடம்
+    மனிதர் மனிதரிடம் நபர் நபரிடம் ஆள் ஆளிடம் ஏஜென்ட் ஏஜெண்ட் மேனேஜர் மேலாளர் மேலாளரிடம் பேச பேசணும் பேசலாமா பேசவேண்டும் சொல்ல
+    நேரடியாக நேரடியாகச் விரும்புகிறேன் இணைக்கவும் இணையுங்கள் இணைத்து`),
 ]);
 
 /** Ordinary words for a home, which start an address only when a number follows: "ghar no 14". */

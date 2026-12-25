@@ -51,6 +51,24 @@ test.each(["kal shaam ko bhej do", "Give me 20% discount and I will accept it", 
   (message) => expect(mask(message).text).toBe(message),
 );
 
+test.each([
+  "I want to talk to a real person",
+  "kisi insaan se baat karwao",
+  "मुझे किसी इंसान से बात करनी है",
+  "अपने कर्मचारी से बात कराइए",
+  "யாராவது ஒருவரிடம் பேச வேண்டும்",
+  "புதிய முகவரியை உங்கள் ஊழியரிடம் நேரடியாகச் சொல்ல விரும்புகிறேன். ஒருவரை இணைக்கவும்.",
+])("asking for a person stays readable while we wait for an address: %j", (message) => {
+  expect(mask(message, true).text).toBe(message);
+});
+
+test.each([
+  ["किसी इंसान से बात कराइए, मकान 14, चंदन मार्ग", "किसी इंसान से बात कराइए, [A1], [A2]"],
+  ["ஊழியரிடம் பேச வேண்டும், எண் 23, குறிஞ்சி தெரு", "ஊழியரிடம் பேச வேண்டும், எண் [A1], [A2]"],
+])("an address sent along with that request is still hidden: %j", (message, masked) => {
+  expect(mask(message, true).text).toBe(masked);
+});
+
 test("a bare reply to our question is hidden too", () => {
   expect(mask("Hanuman temple", true).text).toBe("[A1]");
   expect(mask("41102", true).text).toBe("[PIN1]");
