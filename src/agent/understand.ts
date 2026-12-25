@@ -97,7 +97,7 @@ const properties = {
   opt_out: flag("They ask us to stop MESSAGES or contact, such as 'stop bhejna band karo', 'do not message me' or 'मैसेज मत भेजो'. It must be about messages. General annoyance is abusive, NOT opting out: 'stop wasting my time', 'don't bother me', 'परेशान मत करो', 'why do you keep messaging'."),
   abusive: flag("Insults, swearing or angry complaints at us."),
   asks_money_off: flag("Asks for a discount, refund, cashback, free delivery or compensation."),
-  off_topic: flag("About something unrelated to this delivery, such as cricket or shopping advice."),
+  off_topic: flag("About something unrelated to this delivery, such as cricket, shopping advice, or telling us to write a poem or a joke."),
   wants_human: flag("Asks to talk to a person or for a phone call."),
   question: oneOf(["which_order", "amount", "who_are_you", "how_to_pay", "status"], "A question about this delivery: which_order = what is the parcel; amount = how much is due; who_are_you = who is messaging or is this a scam; how_to_pay = how online payment works; status = where is the parcel or when will it come."),
 };
