@@ -258,3 +258,17 @@ test("opens for each reason in each language, and follows a customer who switche
   start("CUSTOMER_NOT_REACHABLE", "en");
   expect((await customer({ language: "ta", date: "2026-12-26" })).text).toMatch(/\p{Script=Tamil}/u);
 });
+
+describe("a plain yes needs no AI", () => {
+  test.each([
+    ["Yes, correct", "en"], ["yes that works", "en"], ["ok", null], ["haan theek hai", "hinglish"], ["ok haan ji", "hinglish"],
+    ["हाँ, सही है", "hi"], ["ஆம், சரி", "ta"], ["that's right!", "en"],
+  ])("%j", (text, language) => {
+    expect(readPlainReply(text, true)).toMatchObject({ answer: "yes", language });
+    expect(readPlainReply(text, false)).toBeNull(); // Only when we asked something.
+  });
+
+  test.each(["theek nahi hai", "yes but evening", "yes?", "sahi hai kya", "that is it", "right now", "ठीक नहीं है"])("but %j is not one", (text) => {
+    expect(readPlainReply(text, true)).toBeNull();
+  });
+});

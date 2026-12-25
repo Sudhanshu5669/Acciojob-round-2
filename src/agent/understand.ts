@@ -55,21 +55,26 @@ export const NOTHING: Understanding = {
 };
 
 const PLAIN_STOP = /^(?:please )?(?:stop|unsubscribe|opt[ -]?out|स्टॉप|நிறுத்து|நிறுத்துங்கள்)(?: please)?$/iu;
-const PLAIN_YES: [RegExp, Language | null][] = [
-  [/^(?:yes|yes,? (?:correct|please|that'?s (?:right|correct))|yep|yeah|correct|confirm(?:ed)?)$/i, "en"],
-  [/^(?:ok|okay|👍)$/iu, null],
-  [/^(?:haa?n?|haan ji|ji haan|haa?n,? sahi hai|sahi hai|theek hai|thik hai)$/i, "hinglish"],
-  [/^(?:हाँ|हां|जी हाँ|जी हां|हाँ जी|(?:हाँ|हां),? सही है|सही है|ठीक है)$/u, "hi"],
-  [/^(?:ஆம்|ஆமாம்|சரி|ஆம்,? சரி)$/u, "ta"],
+/** Words that mean yes, and words that may come with them. */
+const YES_WORDS: [Language, RegExp, RegExp][] = [
+  ["en", /^(?:yes|yep|yeah|yup|sure|correct|right|confirm|confirmed)$/, /^(?:please|that|thats|is|it|its|this|works|fine|good|all|looks|perfect)$/],
+  ["hinglish", /^(?:haa?n?|sahi|theek|thik|bilkul)$/, /^(?:ji|hai|h|bhai|bhaiya)$/],
+  ["hi", /^(?:हाँ|हां|सही|ठीक|बिल्कुल|बिलकुल)$/u, /^(?:जी|है|हैं|भाई)$/u],
+  ["ta", /^(?:ஆம்|ஆமாம்|சரி)$/u, /^(?:இது|தான்)$/u],
 ];
+const OK = /^(?:ok|okay|👍)$/u;
 
 /** Answers that need no AI. STOP in particular must work even when the AI is down. */
 export function readPlainReply(message: string, awaitingYes: boolean): Understanding | null {
   const text = message.trim().replace(/[\s.!।,]+$/u, "").replace(/\s+/g, " ");
   if (PLAIN_STOP.test(text)) return { ...NOTHING, optOut: true };
   if (!awaitingYes) return null;
-  const match = PLAIN_YES.find(([pattern]) => pattern.test(text));
-  return match ? { ...NOTHING, answer: "yes", language: match[1] } : null;
+  const words = text.toLowerCase().replace(/['’]/g, "").split(/[\s,.!।]+/);
+  // Every word must be on the list, so "theek nahi hai" and "yes but evening" still go to the AI.
+  const language = YES_WORDS.find(([, yes, filler]) =>
+    words.some((word) => yes.test(word)) && words.every((word) => yes.test(word) || filler.test(word) || OK.test(word)))?.[0];
+  if (language) return { ...NOTHING, answer: "yes", language };
+  return words.every((word) => OK.test(word)) ? { ...NOTHING, answer: "yes" } : null;
 }
 
 const flag = (description: string) => ({ type: "boolean", description });

@@ -45,7 +45,7 @@ AI cost: ₹5.16 for 300 chats, or **₹0.028 per rescued shipment** (183 rescue
 | hi | 4 | 4 |
 | ta | 4 | 4 |
 
-AI cost: ₹0.91 for 36 chats, or **₹0.035 per rescued shipment** (26 rescued). WhatsApp message fees are not included.
+AI cost: ₹0.87 for 36 chats, or **₹0.033 per rescued shipment** (26 rescued). WhatsApp message fees are not included.
 
 
-Average AI response: 2.1 s over 327 calls.
+Average AI response: 2.0 s over 324 calls.
