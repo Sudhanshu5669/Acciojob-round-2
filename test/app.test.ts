@@ -122,7 +122,13 @@ describe("console", () => {
     await service.receive(id, "tomorrow");
     expect((await get("/api/console/metrics", cookie)).json()).toMatchObject({ failed: 2, contacted: 2, replied: 1, resolved: 0, rescued: 0 });
     await service.receive(id, "yes");
-    expect((await get("/api/console/metrics", cookie)).json()).toMatchObject({ resolved: 1, rescued: 1, returned: 0 });
+    expect((await get("/api/console/metrics", cookie)).json()).toMatchObject({ resolved: 1, rescued: 1, rescued_after_reply: 1, returned: 0 });
+
+    // A slot the desk books for a silent customer is a rescue, but not one that came from a reply.
+    const silent = (await service.start(account, tms.addShipment("A4"), "feed"))!;
+    await service.takeOver(silent.id, "fatima");
+    await service.deskWrite(silent.id, "fatima", { kind: "reattempt", date: tomorrow(), slot: "evening" });
+    expect((await get("/api/console/metrics", cookie)).json()).toMatchObject({ rescued: 2, rescued_after_reply: 1 });
   });
 });
 

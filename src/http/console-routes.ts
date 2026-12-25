@@ -107,6 +107,7 @@ export function consoleRoutes(app: FastifyInstance, { db, service, secrets, conf
            count(*) filter (where replied)::int as replied,
            count(resolved_at)::int as resolved,
            count(*) filter (where outcome = 'reattempt')::int as rescued,
+           count(*) filter (where outcome = 'reattempt' and replied)::int as rescued_after_reply,
            count(*) filter (where outcome = 'return')::int as returned,
            (percentile_cont(0.5) within group (order by extract(epoch from resolved_at - attempted_at)) filter (where resolved_at is not null))::float8 as seconds_from_failure,
            (percentile_cont(0.5) within group (order by extract(epoch from resolved_at - contacted_at)) filter (where resolved_at is not null))::float8 as seconds_from_first_message,

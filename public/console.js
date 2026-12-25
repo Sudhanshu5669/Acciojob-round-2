@@ -148,7 +148,7 @@ function showMetrics(m) {
     ["Replied", share(m.replied, m.contacted), `${m.replied}`],
     ["Resolved", m.resolved, `${m.returned} returned`],
     ["Rescued", share(m.rescued, m.contacted), `${m.rescued} of ${m.contacted}`],
-    ["Rescued of those who replied", share(m.rescued, m.replied), ""],
+    ["Rescued of those who replied", share(m.rescued_after_reply, m.replied), ""],
     ["Median time to resolve", duration(m.seconds_from_failure), m.resolved ? `${duration(m.seconds_from_first_message)} from first message` : ""],
     ["AI cost per rescue", m.rescued ? `₹${(m.aiCostRupees / m.rescued).toFixed(2)}` : "–", ""],
   ];
