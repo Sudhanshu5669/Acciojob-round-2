@@ -21,7 +21,7 @@ export class FakeTms {
   private readonly faults: { on: "GET" | "POST"; fault: Fault }[] = [];
   private rateLimited: number[] = [];
 
-  addShipment(awb: string): void {
+  addShipment(awb: string, ndr: Partial<NdrEvent> = {}): NdrEvent {
     const address = { line1: "108, Civil Lines", city: "Mumbai", pincode: "400013" };
     this.shipments.set(awb, {
       awb, status: "NDR", next_attempt: null, address, payment_mode: "COD", payment_link: null, opted_out: false,
@@ -30,7 +30,9 @@ export class FakeTms {
       ndr_id: `NDR-${awb}`, awb, brand: "Wakefit", reason_code: "ADDRESS_ISSUE", courier_remark: "", attempt_no: 1,
       attempted_at: "2026-12-24T10:00:00.000Z", payment_mode: "COD", cod_amount: 399, address, items: [], status: "open",
       customer: { name: "Test Person", phone: "9000000000", preferred_language: null },
+      ...ndr,
     });
+    return this.ndrs.at(-1)!;
   }
 
   /** The next calls of this method fail this way, in order. */
@@ -73,6 +75,15 @@ export class FakeTms {
     if (resource === "shipments") {
       const shipment = this.shipments.get(id!);
       return shipment ? { status: 200, body: shipment } : { status: 404, body: errorBody("NOT_FOUND") };
+    }
+    if (resource === "pincodes") {
+      const serviceable = !["110001", "999999"].includes(id!);
+      return { status: 200, body: { pincode: id, valid: /^[1-9]\d{5}$/.test(id!), serviceable } };
+    }
+    const awb = url.searchParams.get("awb");
+    if (awb) {
+      const data = this.ndrs.filter((ndr) => ndr.awb === awb);
+      return { status: 200, body: { data, page: 1, total: data.length, next_page: null } };
     }
     const page = Number(url.searchParams.get("page") ?? 1);
     const size = Math.min(50, Number(url.searchParams.get("per_page") ?? 50));
