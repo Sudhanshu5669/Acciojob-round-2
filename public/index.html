@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dellivery NDR Rescue</title>
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/index.css">
+</head>
+<body>
+  <main>
+    <section class="intro">
+      <p class="name">Dellivery NDR Rescue</p>
+      <h1>The courier came. Nobody answered.</h1>
+      <p>Fill in a failed delivery and play the customer. The agent messages you, agrees a fix in your language, and books it in Dellivery’s transport system once you say yes.</p>
+      <p>Try a Sunday, a wrong pincode, “discount do”, or STOP.</p>
+      <p class="staff">Work at the desk? <a href="/console">Open the ops console</a></p>
+    </section>
+    <form class="slip" id="try">
+      <header><span class="slip-title">Delivery failed</span><span class="copy">Customer copy</span></header>
+      <label class="field"><span>Customer name</span><input name="name" value="Kavya" maxlength="40" required autocomplete="off"></label>
+      <label class="field"><span>What went wrong</span>
+        <select name="reason">
+          <option value="CUSTOMER_NOT_REACHABLE">Nobody was reachable</option>
+          <option value="ADDRESS_ISSUE">The address could not be found</option>
+          <option value="COD_NOT_READY">Cash was not ready</option>
+          <option value="CUSTOMER_REFUSED">The customer refused it</option>
+          <option value="FUTURE_DELIVERY_REQUESTED">The customer asked for a later day</option>
+        </select>
+      </label>
+      <label class="field"><span>Language on file</span>
+        <select name="language">
+          <option value="unknown">Not known</option>
+          <option value="en">English</option>
+          <option value="hinglish">Hinglish</option>
+          <option value="hi">हिंदी</option>
+          <option value="ta">தமிழ்</option>
+        </select>
+      </label>
+      <button class="button">Start the chat</button>
+      <p class="error" role="alert" hidden></p>
+      <p class="note">You can answer in any of these languages, and switch midway.</p>
+    </form>
+  </main>
+  <script src="/assets/index.js" type="module"></script>
+</body>
+</html>

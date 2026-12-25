@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="robots" content="noindex">
+  <title>Dellivery</title>
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/chat.css">
+</head>
+<body>
+  <div class="phone">
+    <header>
+      <span class="avatar" aria-hidden="true">D</span>
+      <div><strong>Dellivery</strong><span id="about">Delivery help</span></div>
+    </header>
+    <ol id="messages" aria-live="polite"></ol>
+    <form id="send">
+      <textarea name="text" rows="1" maxlength="1000" placeholder="Message" aria-label="Message" required></textarea>
+      <button aria-label="Send"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 20.5 21.5 12 3 3.5v6.6L15 12 3 13.900z"/></svg></button>
+    </form>
+  </div>
+  <script src="/assets/chat.js" type="module"></script>
+</body>
+</html>

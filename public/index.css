@@ -1,0 +1,20 @@
+main { min-height: 100vh; max-width: 1060px; margin: auto; padding: 48px 24px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 64px; align-items: center; }
+.name { font: 700 20px/1 var(--label); color: var(--pen); margin: 0 0 28px; }
+h1 { font: 700 clamp(44px, 6.4vw, 76px)/0.95 var(--label); margin: 0 0 24px; text-wrap: balance; }
+.intro p:not(.name) { font-size: 18px; max-width: 46ch; margin: 0 0 14px; }
+.intro .staff { margin-top: 32px !important; color: var(--ink-soft); }
+a { color: var(--pen); font-weight: 600; }
+
+.slip { position: relative; background: var(--yellow); padding: 26px 26px 22px; display: grid; gap: 16px; box-shadow: 7px 7px 0 var(--pink), 14px 14px 0 var(--sheet); }
+.slip header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
+.slip-title { font: 700 30px/1 var(--label); }
+.copy { font: 600 16px/1 var(--label); }
+.slip .field > span, .slip .note { color: var(--ink); }
+.slip .field input, .slip .field select { border-color: var(--ink); }
+.slip .button { padding: 13px; font-size: 17px; }
+.slip .note { margin: 0; font-size: 14px; }
+
+@media (max-width: 800px) {
+  main { grid-template-columns: 1fr; gap: 36px; padding: 32px 20px 44px; }
+  .name { margin-bottom: 18px; }
+}

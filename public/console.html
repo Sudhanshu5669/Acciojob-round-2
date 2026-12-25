@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>NDR desk console</title>
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/console.css">
+</head>
+<body>
+  <form id="login" class="login" hidden>
+    <h1>NDR desk console</h1>
+    <label class="field"><span>Name</span><input name="name" autocomplete="username" required></label>
+    <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="button">Sign in</button>
+    <p class="error" role="alert" hidden></p>
+  </form>
+
+  <div id="app" class="app" hidden>
+    <header class="top">
+      <h1>NDR desk</h1>
+      <dl id="metrics" class="metrics"></dl>
+      <div class="me"><span id="me"></span><button id="logout" class="button quiet">Sign out</button></div>
+    </header>
+
+    <nav id="views" class="views" aria-label="Chats by status"></nav>
+
+    <section class="list" aria-label="Chats">
+      <form id="filters" class="filters">
+        <input name="search" type="search" placeholder="Shipment number or name" aria-label="Search by shipment number or name">
+        <select name="brand" aria-label="Brand"><option value="">All brands</option></select>
+        <select name="reason" aria-label="Reason">
+          <option value="">All reasons</option>
+          <option value="CUSTOMER_NOT_REACHABLE">Not reachable</option>
+          <option value="ADDRESS_ISSUE">Address issue</option>
+          <option value="COD_NOT_READY">Cash not ready</option>
+          <option value="CUSTOMER_REFUSED">Refused</option>
+          <option value="FUTURE_DELIVERY_REQUESTED">Later delivery</option>
+        </select>
+        <select name="language" aria-label="Language">
+          <option value="">All languages</option>
+          <option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option>
+        </select>
+        <select name="source" aria-label="Where the chat came from">
+          <option value="">Dellivery and trial chats</option>
+          <option value="feed">Dellivery feed only</option>
+          <option value="demo">Trial page only</option>
+          <option value="eval">Automated tests</option>
+        </select>
+      </form>
+      <ul id="chats"></ul>
+      <div id="pages" class="pages"><button class="button quiet" data-step="-1">Newer</button><button class="button quiet" data-step="1">Older</button></div>
+    </section>
+
+    <section class="chat" aria-label="Conversation">
+      <p id="nothing" class="nothing">Pick a chat to read it. Anything under “Needs a person” is waiting for you.</p>
+      <div id="open" hidden>
+        <header class="chat-head">
+          <button id="back" class="button quiet">All chats</button>
+          <h2 id="who"></h2>
+          <button id="take" class="button"></button>
+        </header>
+        <p id="why" class="why" hidden></p>
+        <ol id="messages"></ol>
+        <form id="reply" class="reply">
+          <textarea name="text" rows="2" maxlength="1000" required aria-label="Reply to the customer" placeholder="Reply to the customer"></textarea>
+          <button class="button">Send</button>
+        </form>
+        <p id="problem" class="error" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <aside id="shipment" class="shipment" aria-label="Shipment" hidden>
+      <div class="slip">
+        <div class="slip-head"><span id="awb" class="barcode"></span><span id="stamp" class="stamp" hidden></span></div>
+        <dl id="facts"></dl>
+        <form id="book" class="book">
+          <strong>Book for the customer</strong>
+          <select name="date" aria-label="Day"></select>
+          <select name="slot" aria-label="Time"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select>
+          <button class="button">Book slot</button>
+          <button type="button" id="return" class="button quiet">Return to brand</button>
+        </form>
+      </div>
+      <h3>Timeline</h3>
+      <ol id="timeline" class="timeline"></ol>
+    </aside>
+  </div>
+  <script src="/assets/console.js" type="module"></script>
+</body>
+</html>

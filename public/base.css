@@ -1,0 +1,50 @@
+@font-face { font-family: Barlow; font-weight: 400; font-display: swap; src: url(fonts/barlow-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(fonts/barlow-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(fonts/barlow-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+
+/* Colours come from a courier's consignment book: ballpoint ink on white, yellow and pink copies. */
+:root {
+  --ink: #17224d;
+  --ink-soft: #5a6488;
+  --pen: #2740c9;
+  --sheet: #ffffff;
+  --desk: #e6eaf3;
+  --rule: #cbd2e4;
+  --yellow: #ffe58a;
+  --pink: #f9c6d4;
+  --green: #b9e6c6;
+  --blue: #c9d5ff;
+  --stamp-green: #14713a;
+  --stamp-pink: #b01f4f;
+  --body: Barlow, "Noto Sans Devanagari", "Noto Sans Tamil", "Nirmala UI", system-ui, sans-serif;
+  --label: "Barlow Condensed", Barlow, "Nirmala UI", system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--desk); font: 400 16px/1.5 var(--body); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.button { border: 0; border-radius: 6px; padding: 10px 16px; background: var(--pen); color: #fff; font-weight: 600; }
+.button:hover { background: #1c30a3; }
+.button:disabled { opacity: 0.55; cursor: default; }
+.button.quiet { background: transparent; color: var(--pen); box-shadow: inset 0 0 0 1.5px var(--pen); }
+.button.quiet:hover { background: #eef1ff; }
+
+.field { display: grid; gap: 4px; }
+.field > span { font-weight: 500; font-size: 14px; color: var(--ink-soft); }
+.field input, .field select { width: 100%; padding: 9px 10px; border: 1.5px solid var(--rule); border-radius: 6px; background: var(--sheet); }
+.error { color: var(--stamp-pink); font-weight: 500; margin: 0; }
+
+/* A shipment number drawn as a barcode label. The bars are decoration; the number is the text. */
+.barcode { display: inline-grid; gap: 2px; font: 600 14px/1 var(--label); letter-spacing: 0.12em; }
+.barcode::before {
+  content: ""; height: 26px; min-width: 150px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 3px, var(--ink) 3px 4px, transparent 4px 7px, var(--ink) 7px 10px, transparent 10px 12px, var(--ink) 12px 13px, transparent 13px 17px);
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
