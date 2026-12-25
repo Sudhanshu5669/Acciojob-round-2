@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { Address, NdrEvent, PincodeInfo, Slot, TmsWrite } from "../tms/types.js";
 import type { WriteResult } from "../tms/write-back.js";
 import { brandConfig } from "./brands.js";
@@ -240,8 +241,9 @@ class Turn {
       if (state.booked) return this.finish(say.thanks);
       return this.needsAddress() ? this.ask("address", say.askAddress) : this.ask("slot", say.askSlot);
     }
-    // Repeating exactly what we read back ("yes, tomorrow evening") is a yes.
-    if (previous && this.meaning.answer !== "no" && JSON.stringify(previous.writes.map((p) => p.write)) === JSON.stringify(writes)) {
+    // Repeating exactly what we read back ("yes, tomorrow evening") is a yes. Not compared as text:
+    // the database returns the saved keys in a different order.
+    if (previous && this.meaning.answer !== "no" && isDeepStrictEqual(previous.writes.map((p) => p.write), writes)) {
       state.proposal = previous;
       return this.carryOut();
     }

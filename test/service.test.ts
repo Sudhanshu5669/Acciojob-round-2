@@ -64,6 +64,14 @@ test("a full rescue, with the timeline to show for it", async () => {
   ]);
 });
 
+test("a yes that repeats the saved day and time books it", async () => {
+  script["yes, tomorrow evening"] = { answer: "yes", date: "2026-12-26", slot: "evening" };
+  const id = await begin("A1");
+  await service.receive(id, "tomorrow evening");
+  await service.receive(id, "yes, tomorrow evening");
+  expect(tms.saved.map(({ action }) => action)).toEqual(["reattempt"]);
+});
+
 test("two messages at once are handled one after the other", async () => {
   const id = await begin("A1");
   await Promise.all([service.receive(id, "tomorrow evening"), service.receive(id, "yes"), service.receive(id, "yes")]);
