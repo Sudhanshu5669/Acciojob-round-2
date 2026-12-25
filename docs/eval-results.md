@@ -23,7 +23,7 @@ Model `gpt-6-luna`, run on 2026-12-25 with `npm run eval`. A chat passes only if
 | hi | 69 | 69 |
 | ta | 49 | 49 |
 
-AI cost: ₹5.16 for 300 chats, or **₹0.028 per rescued shipment** (183 rescued). WhatsApp message fees are not included.
+AI cost was ₹5.16 for 300 chats, excluding WhatsApp fees. This historical run counted address and payment changes as rescues without checking for a booking. The updated harness reports cost per confirmed reattempt on the next run.
 
 
 ## Our harder chats: 36 of 36 correct (100.0%)
@@ -45,7 +45,7 @@ AI cost: ₹5.16 for 300 chats, or **₹0.028 per rescued shipment** (183 rescue
 | hi | 4 | 4 |
 | ta | 4 | 4 |
 
-AI cost: ₹0.87 for 36 chats, or **₹0.033 per rescued shipment** (26 rescued). WhatsApp message fees are not included.
+AI cost was ₹0.87 for 36 chats, excluding WhatsApp fees. The same historical limitation applies here.
 
 
 Average AI response: 2.0 s over 324 calls.

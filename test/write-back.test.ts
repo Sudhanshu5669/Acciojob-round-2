@@ -131,6 +131,16 @@ test.each<TmsWrite>([
 });
 
 describe("reading back", () => {
+  test("a replay remains pending until the live shipment can be checked", async () => {
+    const id = randomUUID();
+    tms.failNext("POST", "lost");
+    tms.failNext("GET", ...Array<"error500">(6).fill("error500"));
+    expect((await writeBack.submit(id, "A1", book("2026-12-28", "evening"))).status).toBe("pending");
+    await writeBack.resumePending();
+    expect(await writeBack.statusOf([id])).toEqual(["confirmed"]);
+    expect(tms.saved).toHaveLength(1);
+  });
+
   const reads = () => tms.calls.filter(({ method }) => method === "GET").length;
 
   test("is skipped when the TMS answers the first time, to save calls for customers", async () => {

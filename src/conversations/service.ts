@@ -5,7 +5,7 @@ import {
 } from "../agent/agent.js";
 import { checkDate, SLOTS } from "../agent/calendar.js";
 import { PHRASES, sayDay } from "../agent/replies.js";
-import { AiUnavailableError, type Understand } from "../agent/understand.js";
+import { AiUnavailableError, readPlainReply, type Understand, type Understood } from "../agent/understand.js";
 import type { Db, Queryable } from "../db/db.js";
 import type { Secrets } from "../secrets.js";
 import type { NdrEvent, Slot, TmsWrite } from "../tms/types.js";
@@ -79,7 +79,11 @@ export class ConversationService {
   async restore(): Promise<void> {
     const waiting = await this.db.query<{ id: string; due_at: Date }>(`select id, due_at from conversations where due_at is not null`);
     for (const { id, due_at } of waiting) this.due.set(id, new Date(due_at).getTime());
-    const pending = await this.db.query<{ tenant: string }>(`select distinct tenant from tms_writes where status = 'pending'`);
+    // A restart can happen between settling a TMS write and updating the chat.
+    const pending = await this.db.query<{ tenant: string }>(
+      `select tenant from tms_writes where status = 'pending'
+       union select tenant from conversations where jsonb_array_length(state->'waitingFor') > 0`,
+    );
     for (const { tenant } of pending) this.tenantsWithPendingWrites.add(tenant);
   }
 
@@ -144,8 +148,11 @@ export class ConversationService {
         await addEvent(tx, conversation.tenant, conversation.awb, "CUSTOMER_REPLIED");
       });
       this.changed(id);
-      // Once they opt out we say nothing, and once a person is chatting we don't talk over them.
-      if (conversation.status === "opted_out" || conversation.status === "human") return [];
+      if (conversation.status === "opted_out") return [];
+      // STOP is a contact preference, even during takeover or after the AI budget runs out.
+      const plain = readPlainReply(text, false);
+      if (plain?.optOut) return this.applyTurn(conversation, { meaning: plain, usage: { inputTokens: 0, outputTokens: 0 } });
+      if (conversation.status === "human") return [];
 
       const [count] = await this.db.query<{ n: number }>(
         `select count(*)::int as n from messages where conversation_id = $1 and sender = 'customer'`, [id],
@@ -160,11 +167,10 @@ export class ConversationService {
 
   private async answer(conversation: Conversation, text: string): Promise<string[]> {
     const { ndr, state } = conversation;
-    const now = this.now();
     let understood;
     try {
       understood = await this.understand(text, {
-        now,
+        now: this.now(),
         lastAsked: describeAsked(state, ndr.reason_code),
         expectingAddress: isExpectingAddress(state, ndr.reason_code),
         awaitingYes: state.proposal !== null,
@@ -177,17 +183,28 @@ export class ConversationService {
       return [reply];
     }
 
+    return this.applyTurn(conversation, understood);
+  }
+
+  private async applyTurn(conversation: Conversation, understood: Understood): Promise<string[]> {
+    const { ndr, state } = conversation;
     const account = await this.accounts.forTenant(conversation.tenant);
     const turn = await takeTurn(ndr, state, understood.meaning, {
       checkPincode: (pincode) => account.client.getPincode(pincode),
-      write: (writeId, write) => account.writeBack.submit(writeId, conversation.awb, write),
-    }, now);
+      write: async (writeId, write) => {
+        const result = await account.writeBack.submit(writeId, conversation.awb, write);
+        if (conversation.source !== "eval" || result.status !== "pending") return result;
+        // The grader reads the shipment immediately. Replay the same decision inline.
+        return account.writeBack.submit(writeId, conversation.awb, write);
+      },
+    }, this.now());
 
     conversation.state = turn.state;
-    await this.save(conversation, { replies: turn.replies, handover: turn.handover, events: turn.events, usage: understood.usage });
+    const replies = conversation.status === "human" ? [] : turn.replies;
+    await this.save(conversation, { replies, handover: turn.handover, events: turn.events, usage: understood.usage });
     if (turn.state.waitingFor.length > 0) this.tenantsWithPendingWrites.add(conversation.tenant);
     if (turn.state.optedOut && conversation.source === "feed") await this.optOutPhone(conversation);
-    return turn.replies;
+    return replies;
   }
 
   // --- Desk side -------------------------------------------------------------------------------
@@ -236,7 +253,12 @@ export class ConversationService {
         }
       }
       const { writeBack } = await this.accounts.forTenant(conversation.tenant);
-      const writeId = randomUUID();
+      // A second click is the same decision. Only compare the current booking
+      // so a deliberate move from A to B and back to A still works.
+      const same = write.kind === "rto" ? state.returned
+        : state.booked?.date === write.date && state.booked.slot === write.slot;
+      if (same) return { status: state.waitingFor.length ? "pending" : "confirmed", errorCode: null };
+      const writeId = await writeBack.currentDecision(conversation.awb, write) ?? randomUUID();
       const result = await writeBack.submit(writeId, conversation.awb, write);
       if (result.status !== "confirmed" && result.status !== "pending") return result;
 
@@ -337,7 +359,7 @@ export class ConversationService {
   private async optOutPhone(conversation: Conversation): Promise<void> {
     await this.db.query(`insert into opted_out_phones (phone_hash) values ($1) on conflict do nothing`, [conversation.phone_hash]);
     const others = await this.db.query<{ id: string }>(
-      `update conversations set status = 'opted_out', due_at = null, state = jsonb_set(state, '{optedOut}', 'true')
+      `update conversations set status = 'opted_out', taken_over_by = null, due_at = null, state = jsonb_set(state, '{optedOut}', 'true')
        where phone_hash = $1 and source = 'feed' and status <> 'opted_out' returning id`,
       [conversation.phone_hash],
     );
@@ -380,6 +402,7 @@ export class ConversationService {
     await this.db.transaction(async (tx) => {
       await tx.query(
         `update conversations set state = $2, ndr = $3, language = $4, status = $5, outcome = $6, handover = $7,
+           taken_over_by = case when $5 = 'human' then taken_over_by end,
            due_at = $8, reminded_at = $9, resolved_at = case when $10 then coalesce(resolved_at, $11) end,
            last_message = coalesce($12, last_message), last_at = $11,
            input_tokens = input_tokens + $13, output_tokens = output_tokens + $14

@@ -109,6 +109,26 @@ describe("silence", () => {
 });
 
 describe("STOP", () => {
+  test("during takeover blocks desk replies, handback and future contact without calling AI", async () => {
+    const id = await begin("A1");
+    await service.takeOver(id, "fatima");
+    expect(await service.receive(id, "STOP")).toEqual([]);
+    expect(aiCalls).toBe(0);
+    expect(await row(id)).toMatchObject({ status: "opted_out", taken_over_by: null, due_at: null });
+    expect(tms.shipments.get("A1")?.opted_out).toBe(true);
+    await expect(service.deskReply(id, "fatima", "Hello")).rejects.toThrow(NotAllowedError);
+    await expect(service.handBack(id, "fatima")).rejects.toThrow(NotAllowedError);
+    expect(await sentMessages(await begin("A2"))).toEqual([]);
+  });
+
+  test("still works after the customer message limit", async () => {
+    const id = await begin("A1");
+    await db.query(`insert into messages (conversation_id, sender, text, at)
+      select $1, 'customer', 'hello', now() from generate_series(1, 60)`, [id]);
+    await service.receive(id, "please stop!");
+    expect(tms.shipments.get("A1")?.opted_out).toBe(true);
+  });
+
   test("covers the customer's other shipments, and future ones", async () => {
     const [first, second] = [await begin("A1"), await begin("A2")];
     expect(await service.receive(first, "STOP")).toHaveLength(1);
@@ -153,7 +173,48 @@ test("when the AI is down, a person gets the chat, and STOP still works", async 
   expect(tms.shipments.get("A1")?.opted_out).toBe(true);
 });
 
+test.each([5, 24])("a confirmation %i hours later needs fresh consent for a replacement slot", async (hours) => {
+  const id = await begin("A1");
+  script.today = { date: "2026-12-25", slot: "evening", paysOnline: true };
+  await service.receive(id, "today");
+  clock = new Date(clock.getTime() + hours * HOUR);
+  const [reply] = await service.receive(id, "yes");
+  expect(tms.saved).toEqual([]);
+  expect(reply).toContain("26 December");
+  expect(reply).toContain("Is this correct");
+  await service.receive(id, "yes");
+  expect(tms.saved.map(({ action }) => action)).toEqual(["payment-mode", "reattempt"]);
+  expect(tms.shipments.get("A1")?.next_attempt?.date).toBe("2026-12-26");
+});
+
 describe("takeover", () => {
+  test("recovers a desk booking saved in the write journal just before a crash", async () => {
+    const id = await begin("A1");
+    await service.takeOver(id, "fatima");
+    const booking = { kind: "reattempt", date: "2026-12-26", slot: "morning" } as const;
+    await account.writeBack.submit(randomUUID(), "A1", booking);
+    const restarted = newService();
+    await restarted.restore();
+    await restarted.deskWrite(id, "fatima", booking);
+    expect(tms.saved).toHaveLength(1);
+    expect(await row(id)).toMatchObject({ outcome: "reattempt" });
+  });
+
+  test("repeated desk clicks book once, while a change and reversal both go through", async () => {
+    const id = await begin("A1");
+    await service.takeOver(id, "fatima");
+    const booking = { kind: "reattempt", date: "2026-12-26", slot: "morning" } as const;
+    const book = () => service.deskWrite(id, "fatima", booking);
+    await Promise.all([book(), book()]);
+    service = newService();
+    await book();
+    expect(tms.saved).toHaveLength(1);
+    expect(await sentMessages(id)).toHaveLength(2);
+    await service.deskWrite(id, "fatima", { ...booking, slot: "evening" });
+    await book();
+    expect(tms.saved.map(({ detail }) => detail)).toEqual(["2026-12-26 morning", "2026-12-26 evening", "2026-12-26 morning"]);
+  });
+
   test("silences the agent until the chat is handed back", async () => {
     const id = await begin("A1");
     await service.takeOver(id, "fatima");

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { TmsClient, TmsUnavailableError } from "../src/tms/client.js";
 import { NOTHING, openAiReader, readPlainReply, type Understand } from "../src/agent/understand.js";
 import { buildApp, webhookPath } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
@@ -54,6 +55,33 @@ beforeEach(async () => {
 });
 
 describe("grader endpoints", () => {
+  test.each([false, true])("waits for confirmation after client retry exhaustion (prolonged outage: %s)", async (prolonged) => {
+    tms.addShipment("A1", { reason_code: "CUSTOMER_NOT_REACHABLE" });
+    const start = await post("/api/eval/conversations", { awb: "A1", tms_api_key: "graders-key" });
+    const url = `/api/eval/conversations/${start.json().conversation_id}/messages`;
+    await post(url, { text: "tomorrow" });
+    const unavailable = new TmsUnavailableError(6, "timeout");
+    const write = vi.spyOn(TmsClient.prototype, "write").mockRejectedValueOnce(unavailable);
+    try {
+      if (prolonged) write.mockRejectedValueOnce(unavailable);
+      const result = await post(url, { text: "yes" });
+      expect(write).toHaveBeenCalledTimes(2);
+      expect(write.mock.calls[0]![2]).toBe(write.mock.calls[1]![2]);
+      if (prolonged) {
+        expect(result.statusCode).toBe(503);
+        expect(result.json()).not.toHaveProperty("messages");
+        expect(tms.saved).toHaveLength(0);
+        await service.retryPendingWrites();
+      } else {
+        expect(result.statusCode).toBe(200);
+        expect(result.json().messages[0].text).toContain("Done");
+      }
+      expect(tms.saved).toHaveLength(1);
+    } finally {
+      write.mockRestore();
+    }
+  });
+
   test("start a chat, answer it, and have the TMS written by the time we reply", async () => {
     tms.addShipment("A1", { reason_code: "CUSTOMER_NOT_REACHABLE" });
     const start = await post("/api/eval/conversations", { awb: "A1", tms_api_key: "graders-key" });

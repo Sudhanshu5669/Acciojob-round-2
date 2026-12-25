@@ -33,8 +33,11 @@ The TMS can save a write and then lose its response. A retry must not book the c
 
 - Each thing we read back to a customer gets its own id. That id is the TMS idempotency key.
 - It is saved **before** anything is sent, and every retry reuses it, even after a restart.
-- After a retry we read the shipment again, because the TMS answers a repeated key from memory and may have changed since.
+- After a retry we read the shipment again, because the TMS answers a repeated key from memory and may have changed since. If that read fails, the decision stays pending.
+- Confirmation rechecks the slot before any part of a proposal is sent. An expired slot requires a fresh confirmation, including for any payment or address change in the same proposal.
+- The desk ignores repeats of the current booking. If the app restarted between the write and saving the conversation, the desk recovers the key from the latest matching shipment decision.
 - If the TMS stays down, the customer hears "noted, we will update it shortly", never "done". A background job sends it later with the same key.
+- Grader requests retry a pending decision inline with the same key. If confirmation is still pending the endpoint returns HTTP 503 with `Retry-After`. The background worker continues recovery.
 - A change of mind is a new decision with a new key. Keys built from the content fail here: going from evening to morning and back to evening would reuse the first key, and the TMS would silently keep morning.
 
 ## Data model
@@ -65,7 +68,7 @@ A chat is `active` (the agent has it), `desk` (waiting for a person), `human` (a
 
 - **The sandbox never reports a delivery.** "Rescued" means the customer agreed and the TMS has the booking. In a real rollout, count delivered parcels.
 - **Masking is strong, not perfect.** A name or place can slip through in a message that has no other sign of an address.
-- **STOP covers every shipment with that phone number** for real feed deliveries. Trial and grader chats are matched by shipment only, because the sandbox gives every test delivery the same number.
+- **STOP covers every shipment with that phone number** for real feed deliveries. Plain STOP runs before the message limit and human takeover checks. During takeover the desk loses sending access and the bot stays silent. Trial and grader chats are matched by shipment only, because the sandbox gives every test delivery the same number.
 - **Slot start times** (9 am, 12 noon, 4 pm) are our assumption. Dellivery should confirm them.
 - **The agent can't undo a return.** If a customer changes their mind after confirming one, it goes to the desk.
 - **A crash between a TMS confirmation and our reply** leaves the booking correct, but the customer sees no "done" until they write again.

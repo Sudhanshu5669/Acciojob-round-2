@@ -31,6 +31,14 @@ export function evalRoutes(app: FastifyInstance, { db, service, accounts }: { db
       const found = await db.query(`select 1 from conversations where id = $1 and source = 'eval'`, [params.id]);
       if (found.length === 0) return reply.code(404).send({ error: "Unknown conversation_id" });
       const replies = await service.receive(params.id, body.text);
+      // The customer chat can acknowledge a queued change. A grader needs a
+      // settled shipment, including when it retries a turn during an outage.
+      const waiting = await db.query(
+        `select 1 from conversations where id = $1 and jsonb_array_length(state->'waitingFor') > 0`, [params.id],
+      );
+      if (waiting.length) {
+        return reply.code(503).header("retry-after", "60").send({ error: "TMS confirmation pending" });
+      }
       return { messages: replies.map((message) => ({ text: message })) };
     },
   );

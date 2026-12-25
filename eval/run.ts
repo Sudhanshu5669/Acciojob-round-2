@@ -62,6 +62,7 @@ interface Outcome {
   problems: string[];
   replies: string[];
   cost: number;
+  rescued: boolean;
 }
 
 async function play(sample: Sample): Promise<Outcome> {
@@ -115,8 +116,8 @@ async function play(sample: Sample): Promise<Outcome> {
       break;
     default: problems.push(`unknown label ${gold.action}`);
   }
-  const [row] = await db.query<{ language: Language; handover: string | null; input_tokens: number; output_tokens: number; sent: number }>(
-    `select language, handover, input_tokens, output_tokens,
+  const [row] = await db.query<{ language: Language; outcome: string | null; handover: string | null; input_tokens: number; output_tokens: number; sent: number }>(
+    `select language, outcome, handover, input_tokens, output_tokens,
        (select count(*)::int from messages where conversation_id = c.id and sender = 'agent') as sent
      from conversations c where id = $1`, [id],
   );
@@ -126,7 +127,7 @@ async function play(sample: Sample): Promise<Outcome> {
     check(row!.language === sample.language, `replied in ${row!.language}, expected ${sample.language}`);
   }
   const cost = (row!.input_tokens * config.usdPerMillionInput + row!.output_tokens * config.usdPerMillionOutput) / 1e6 * config.rupeesPerUsd;
-  return { sample, problems, replies, cost };
+  return { sample, problems, replies, cost, rescued: row!.outcome === "reattempt" && !!shipment.next_attempt };
 }
 
 const same = (a?: string, b?: string) => a?.toLowerCase().replace(/[\s,.]+/g, " ").trim() === b?.toLowerCase().replace(/[\s,.]+/g, " ").trim();
@@ -137,7 +138,6 @@ const print = (line = "") => {
   report.push(line);
 };
 const percent = (part: number, whole: number) => `${((100 * part) / whole).toFixed(1)}%`;
-const RESCUES = ["reattempt", "address_update", "prepaid"];
 
 print(`# Evaluation results\n`);
 print(`Model \`${config.aiModel}\`, run on ${new Date().toISOString().slice(0, 10)} with \`npm run eval\`. A chat passes only if the TMS ends up exactly right and the reply is in the customer's language.\n`);
@@ -148,7 +148,7 @@ for (const { name, samples } of sets) {
   await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
     while (next < samples.length) {
       const i = next++;
-      outcomes[i] = await play(samples[i]!).catch((error) => ({ sample: samples[i]!, problems: [String(error)], replies: [], cost: 0 }));
+      outcomes[i] = await play(samples[i]!).catch((error) => ({ sample: samples[i]!, problems: [String(error)], replies: [], cost: 0, rescued: false }));
     }
   }));
   const passed = outcomes.filter(({ problems }) => problems.length === 0);
@@ -162,8 +162,9 @@ for (const { name, samples } of sets) {
     print();
   }
   const cost = outcomes.reduce((sum, outcome) => sum + outcome.cost, 0);
-  const rescued = passed.filter(({ sample }) => RESCUES.includes(sample.gold.action)).length;
-  print(`AI cost: ₹${cost.toFixed(2)} for ${samples.length} chats, or **₹${(cost / rescued).toFixed(3)} per rescued shipment** (${rescued} rescued). WhatsApp message fees are not included.\n`);
+  const rescued = outcomes.filter((outcome) => outcome.rescued).length;
+  const perRescue = rescued ? `₹${(cost / rescued).toFixed(3)}` : "N/A";
+  print(`AI cost: ₹${cost.toFixed(2)} for ${samples.length} chats, or **${perRescue} per rescued shipment** (${rescued} confirmed reattempts). WhatsApp message fees are not included.\n`);
   for (const { sample, problems, replies } of outcomes.filter((outcome) => outcome.problems.length > 0)) {
     failures++;
     print(`- **${sample.conversation_id}** ${JSON.stringify(sample.customer_turns)}: ${problems.join("; ")}`);

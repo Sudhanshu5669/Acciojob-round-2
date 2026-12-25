@@ -73,7 +73,8 @@ export function maskMessage(original: string, { known, expectingAddress }: MaskC
   };
 
   hideAll("EMAIL", /[^\s@]+@[^\s@]+/g);
-  hideAll("PHONE", /(?<!\d)(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g);
+  // Allow punctuation between any two digits, including phone numbers pasted from contacts.
+  hideAll("PHONE", /\+?\p{Nd}(?:[\s./()\p{Pd}\p{Cf}]*\p{Nd}){9,}/gu);
   hideAll("ID", /\bDLV[A-Z0-9]{5,}\b/gi);
   hideAll("ID", /(?<!\d)\d(?:[\s-]?\d){7,}(?!\d)/g);
   hideAll("NAME", /(?:my name is|name is|mera naam|मेरा नाम|என் பெயர்)\s+([\p{L}\p{M}]+(?: (?!hai\b|है)[\p{L}\p{M}]+)?)/giu, 1);

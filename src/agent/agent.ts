@@ -354,6 +354,11 @@ class Turn {
   private async carryOut(): Promise<void> {
     const { state, say } = this;
     const { writes } = state.proposal!;
+    // A confirmation may arrive hours later. Re-propose the whole change before
+    // applying any part of it if the agreed slot has already started.
+    if (writes.some(({ write }) => write.kind === "reattempt" && !checkDate(write.date, write.slot, this.now).ok)) {
+      return this.moveForward();
+    }
     this.events.push({ type: "CUSTOMER_CONFIRMED", detail: { changes: writes.map(({ write }) => write.kind) } });
     state.proposal = null;
 
@@ -436,7 +441,8 @@ class Turn {
     const result = await this.tools.write(id, { kind: "opt_out" });
     if (result.status === "pending") state.waitingFor.push(id);
     this.events.push({ type: "OPTED_OUT" });
-    const done = state.returned ? [say.doneReturn] : state.booked ? [say.doneSlot(sayDay(state.booked.date, state.language), say.slot[state.booked.slot])] : [];
+    const done = state.waitingFor.length ? [] : state.returned ? [say.doneReturn]
+      : state.booked ? [say.doneSlot(sayDay(state.booked.date, state.language), say.slot[state.booked.slot])] : [];
     this.parts.splice(0, this.parts.length, ...done, say.optedOut);
   }
 

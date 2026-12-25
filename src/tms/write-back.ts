@@ -56,6 +56,18 @@ export class WriteBack {
     return rows.map((row) => row.status);
   }
 
+  /** Recover the key if the desk write reached the TMS before the chat was saved.
+   * Only the latest decision counts, since the customer can move from A to B and back to A. */
+  async currentDecision(awb: string, write: Extract<TmsWrite, { kind: "reattempt" | "rto" }>): Promise<string | undefined> {
+    const [latest] = await this.db.query<{ id: string; matches: boolean }>(
+      `select id, payload = $3::jsonb as matches from tms_writes
+       where tenant = $1 and awb = $2 and kind in ('reattempt', 'rto') and status in ('confirmed', 'pending')
+       order by seq desc limit 1`,
+      [this.tenant, awb, JSON.stringify(write)],
+    );
+    return latest?.matches ? latest.id : undefined;
+  }
+
   /** Picks up writes left over from a TMS outage or a restart, using their original keys. */
   async resumePending(): Promise<void> {
     const rows = await this.db.query<{ awb: string }>(
@@ -128,15 +140,14 @@ export class WriteBack {
     // since, so then only a fresh read proves what the courier will see. Reading back every
     // time would double our calls, and the TMS allows only 30 a minute.
     if (!replayed) return await this.settle(row, "confirmed", null, { verified: true });
-    let verified = true;
     try {
       const shipment = await this.client.getShipment(row.awb);
       if (!shipment || !isApplied(row, shipment)) return await this.settle(row, "mismatch");
     } catch (error) {
       if (!(error instanceof TmsUnavailableError)) throw error;
-      verified = false;
+      return await addEvent(this.db, this.tenant, row.awb, "WRITE_DELAYED", { decision: row.id, reason: "read-back unavailable" });
     }
-    await this.settle(row, "confirmed", null, { verified });
+    await this.settle(row, "confirmed", null, { verified: true });
   }
 
   private async settle(row: WriteRow, status: WriteStatus, errorCode: string | null = null, extra = {}): Promise<void> {

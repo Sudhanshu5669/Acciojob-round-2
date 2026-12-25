@@ -28,6 +28,10 @@ test.each([
 
 test.each([
   ["call me on 98765 43210", /98765|43210/],
+  ["call 987.654.3210 tomorrow", /987|654|3210/],
+  ["call 98765/43210", /98765|43210/],
+  ["call +91 (987) 654–3210", /987|654|3210/],
+  ["फ़ोन ९८७.६५४.३२१०", /[०-९]|987|654|3210/],
   ["mera number +91-9876543210 hai", /9876543210/],
   ["I am Kavya, saved address 108, Civil Lines is right", /kavya|civil/i],
   ["my name is Rahul Verma", /rahul|verma/i],
