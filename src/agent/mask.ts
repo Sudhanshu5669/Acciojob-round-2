@@ -1,4 +1,4 @@
-import { ADDRESS_WORDS, SAFE_WORDS } from "./safe-words.js";
+import { ADDRESS_WORDS, HOME_WORDS, NUMBER_WORDS, SAFE_WORDS } from "./safe-words.js";
 
 export interface MaskContext {
   /** Values we already hold for this customer: name, phone, saved address. */
@@ -12,13 +12,30 @@ export interface Masked {
   text: string;
   /** Turns the AI's labels back into what the customer wrote. */
   reveal(labels: string[]): string | null;
+  /** The label next to a word like "near" or "ke paas", which is certainly the landmark. */
+  landmark: string | null;
 }
+
+const LANDMARK_BEFORE = /(?:\bnear(?: to)?|\bnearby|\blandmark(?: is| hai)?|\bopp(?:osite|\.)?(?: to)?|\bbehind|\bbeside|\bnext to|लैंडमार्क|லேண்ட்மார்க்|அடையாளம்)\s*[:\-]?\s*(\[A\d+\])/iu;
+const LANDMARK_AFTER = /(\[A\d+\])\s*(?:ke |के )(?:paas|pass|pas|peeche|piche|pichhe|saamne|samne|bagal|nazdeek|पास|पीछे|सामने|बगल|नज़दीक|नजदीक|निकट)|(\[A\d+\])\s*(?:அருகில்|அருகே|பக்கத்தில்|எதிரில்|எதிரே|பின்னால்)/iu;
 
 export const CITIES = [
   "Mumbai", "Pune", "Delhi", "New Delhi", "Lucknow", "Hyderabad", "Bengaluru", "Bangalore", "Chennai", "Coimbatore",
   "Patna", "Jaipur", "Kolkata", "Ahmedabad", "Noida", "Gurugram", "Gurgaon", "Navi Mumbai", "Thane", "Madurai",
   "मुंबई", "पुणे", "दिल्ली", "लखनऊ", "पटना", "जयपुर", "சென்னை", "கோயம்புத்தூர்", "மதுரை",
 ];
+
+/** "B-17", "near ...", "my address is ...": signs of an address even without a pincode or street word. */
+const ADDRESS_HINT = new RegExp(
+  [
+    String.raw`\b[a-z]{1,2}[-/]?\d{1,4}[a-z]?\b`,
+    String.raw`\b(?:address|addr|pata|landmark|deliver (?:to|at)|rehta|rehte|rahta|rahte|near|nearby|opposite|opp|behind|beside|next to)\b`,
+    String.raw`\bke (?:paas|pass|pas|peeche|piche|pichhe|saamne|samne|bagal|nazdeek)\b`,
+    "पता|के (?:पास|पीछे|सामने|बगल|नज़दीक|नजदीक|निकट)",
+    "முகவரி|அருகில்|அருகே|பக்கத்தில்|எதிரில்|எதிரே|பின்னால்",
+  ].join("|"),
+  "iu",
+);
 
 const DIGIT_ZEROS = [0x0966, 0x0be6]; // Devanagari and Tamil
 const PLACEHOLDER = /^\[[A-Z]+\d*\]$/;
@@ -81,7 +98,7 @@ export function maskMessage(original: string, { known, expectingAddress }: MaskC
     expectingAddress ||
     hidden.some(({ label }) => label.startsWith("[PIN")) ||
     tokens.some((token, i) => ADDRESS_WORDS.has(token.word) && isPartOfAddress(tokens, i)) ||
-    /\b(?:address|addr|pata|landmark|deliver (?:to|at)|rehta|rehte|rahta|rahte)\b|पता|முகவரி/iu.test(text);
+    ADDRESS_HINT.test(text);
   if (looksLikeAddress) hideUnknownWords(tokens, hidden, hide);
 
   hidden.sort((a, b) => a.start - b.start);
@@ -91,7 +108,9 @@ export function maskMessage(original: string, { known, expectingAddress }: MaskC
     masked += text.slice(position, part.start) + part.label;
     position = part.end;
   }
-  return { text: masked + text.slice(position), reveal: (labels) => reveal(text, hidden, labels) };
+  masked += text.slice(position);
+  const landmark = masked.match(LANDMARK_AFTER) ?? masked.match(LANDMARK_BEFORE);
+  return { text: masked, reveal: (labels) => reveal(text, hidden, labels), landmark: landmark?.[1] ?? landmark?.[2] ?? null };
 }
 
 /** For logs, where no detail is needed at all. */
@@ -109,10 +128,11 @@ interface Token {
 /** "house" is an ordinary word in "house number is missing" but part of the address in "House 14". */
 function isPartOfAddress(tokens: Token[], i: number): boolean {
   let next = i + 1;
-  while (/^(?:no|number|num|नंबर|எண்)$/.test(tokens[next]?.word ?? "") && !endsClause(tokens[next - 1]!)) next++;
-  const after = endsClause(tokens[i]!) ? undefined : tokens[next];
+  while (NUMBER_WORDS.has(tokens[next]?.word ?? "") && !endsClause(tokens[next - 1]!)) next++;
+  const after = endsClause(tokens[next - 1]!) ? undefined : tokens[next];
   const before = i > 0 && !endsClause(tokens[i - 1]!) ? tokens[i - 1] : undefined;
   if (after && /\d/.test(after.word)) return true;
+  if (HOME_WORDS.has(tokens[i]!.word)) return false;
   if (before && (/\d/.test(before.word) || /^(?:main|first|second|third)$/.test(before.word))) return true;
   return [after, before].some((token) => token !== undefined && token.length > 0 && !SAFE_WORDS.has(token.word));
 }
@@ -128,7 +148,12 @@ function hideUnknownWords(tokens: Token[], hidden: Hidden[], hide: (kind: string
   // Decide first, so hiding one word can't change how its neighbour is read.
   const isPrivate = tokens.map((token, i) => {
     if (token.length === 0 || alreadyHidden(token) || PLACEHOLDER.test(token.raw)) return false;
-    if (ADDRESS_WORDS.has(token.word)) return isPartOfAddress(tokens, i);
+    if (ADDRESS_WORDS.has(token.word) || HOME_WORDS.has(token.word)) return isPartOfAddress(tokens, i);
+    // The "no" in "House no 14", but not in "house no is missing".
+    if (NUMBER_WORDS.has(token.word) && i > 0) {
+      const home = tokens[i - 1]!.word;
+      return /\d/.test(tokens[i + 1]?.word ?? "") && (ADDRESS_WORDS.has(home) || HOME_WORDS.has(home));
+    }
     return !SAFE_WORDS.has(token.word.replace(/['’]/g, ""));
   });
   tokens.forEach((token, i) => {

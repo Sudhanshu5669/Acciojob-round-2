@@ -13,11 +13,17 @@ test("an address keeps its shape but none of its content", () => {
   expect(reveal(["[PIN1]"])).toBe("560038");
 });
 
-test("words between two hidden parts of a house number survive", () => {
-  const { text, reveal } = mask("House no 14, Rosewood Heights, 400021");
-  expect(text).not.toMatch(/14|Rosewood|Heights|400021/);
-  const labels = text.match(/\[A\d\]/g)!;
-  expect(reveal(labels)).toBe("House no 14, Rosewood Heights");
+test.each([
+  ["House no 14, Rosewood Heights, 400021", "[A1], [A2], [PIN1]"],
+  ["House no is missing. It is Flat 9, near City Mall", "House no is missing. It is [A1], near [A2]"],
+  ["mera ghar shiv mandir ke peeche hai", "mera ghar [A1] ke peeche hai"],
+  ["ghar no 14, gali no 3, Laxmi Nagar", "[A1], [A2], [A3]"],
+  ["வீட்டு எண் 7, காந்தி தெரு, முருகன் கோவில் அருகில்", "[A1], [A2], [A3] அருகில்"],
+  ["ghar pe koi nahi hai, 400021", "ghar pe koi nahi hai, [PIN1]"],
+])("hides only the address in %j", (message, masked) => {
+  const { text, reveal } = mask(message);
+  expect(text).toBe(masked);
+  expect(message).toContain(reveal(["[A1]"]) ?? "");
 });
 
 test.each([
@@ -28,11 +34,15 @@ test.each([
   ["mail me at a.b@example.com", /example/],
   ["aadhaar 1234 5678 9012", /5678/],
   ["मेरा पिनकोड ४०००२१ है", /[४०]|400021/],
+  // No pincode or street word to give these away.
+  ["B-17, Reliance Fresh के पास", /B-17|Reliance/],
+  ["leave it near Rosewood", /Rosewood/],
+  ["முருகன் கோவில் அருகில் வாருங்கள்", /முருகன்/],
 ])("hides personal data in %j", (message, secret) => {
   expect(mask(message).text).not.toMatch(secret);
 });
 
-test.each(["kal shaam ko bhej do", "Give me 20% discount and I will accept it", "I will pay Rs 15000 later", "இன்று மேட்ச் யார் ஜெயித்தார்?"])(
+test.each(["kal shaam ko bhej do", "Give me 20% discount and I will accept it", "I will pay Rs 15000 later", "28/12 ko shaam 5 baje", "come on 28 after 4pm", "இன்று மேட்ச் யார் ஜெயித்தார்?"])(
   "leaves an ordinary message alone: %s",
   (message) => expect(mask(message).text).toBe(message),
 );
@@ -53,4 +63,16 @@ describe("every address in the 300 sample chats", () => {
       for (const part of [...gold.line1.split(", "), gold.landmark, gold.pincode]) expect(text).not.toContain(part);
     }
   });
+});
+
+test.each([
+  ["Flat 9, Lotus Towers, near City Mall, 400021", "City Mall"],
+  ["Flat 9, landmark: SBI ATM", "SBI ATM"],
+  ["Flat 9, Sector 21, Hanuman temple ke paas, pincode 40002", "Hanuman temple"],
+  ["B-17, Reliance Fresh के पास", "Reliance Fresh"],
+  ["B-17, காந்தி தெரு, முருகன் கோவில் அருகில்", "முருகன் கோவில்"],
+  ["Flat 9, Lotus Towers", null],
+])("finds the landmark in %j without the AI", (message, expected) => {
+  const { landmark, reveal } = mask(message);
+  expect(landmark && reveal([landmark])).toBe(expected);
 });

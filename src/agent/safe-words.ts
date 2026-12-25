@@ -8,7 +8,7 @@ export const SAFE_WORDS = new Set([
   ...words(`
     a able about actually after afternoon again all already also always am an and any anymore anytime are around as ask at
     available back bad be because been before being better between book both boy bring but by call can cancel cannot cant
-    cash change changed city cod come coming complete confirm confirmed correct correction could courier customer date day
+    cash change changed cod come coming complete confirm confirmed correct correction could courier customer date day
     days deliver delivered delivery did didnt different do does dont done door-step early else enough evening every exact
     family fine first for friday from full get give given go going good got had has have hello help here hey hi him his
     home how i if im in incomplete incorrect instead is isnt it its just keep know landmark last late later leave let like
@@ -50,14 +50,18 @@ export const SAFE_WORDS = new Set([
     கிழமை முழு இதோ உள்ளது இருக்கு இருக்கிறது ஆகும்`),
 ]);
 
+/** Ordinary words for a home, which start an address only when a number follows: "ghar no 14". */
+export const HOME_WORDS = new Set(words("home ghar makan मकान घर வீடு வீட்டு"));
+export const NUMBER_WORDS = new Set(words("no number num नंबर नम्बर नं எண் நம்பர்"));
+
 /** Words that belong to an address when they sit beside a number or an unknown word. */
 export const ADDRESS_WORDS = new Set(
   words(`
-    house flat plot door shop room floor block tower wing building bldg apartment apartments apt society colony nagar vihar
+    city house flat plot door shop room floor block tower wing building bldg apartment apartments apt society colony nagar vihar
     enclave extension sector phase lane street road rd st cross layout avenue marg gali galli mohalla chowk bazar bazaar market
-    village gaon post tehsil district dist taluk makan kothi bungalow villa residency heights park garden gardens estate complex
+    village gaon post tehsil district dist taluk kothi bungalow villa residency heights park garden gardens estate complex
     quarters qtr hostel pg hno h.no layouts salai theru nivas niwas bhavan bhawan sadan
     temple mandir masjid mosque church gurudwara school college hospital clinic atm bank station metro petrol pump mall gate
-    मकान फ्लैट फ़्लैट प्लॉट गली सेक्टर रोड सड़क नगर कॉलोनी कालोनी मोहल्ला मंदिर स्कूल अस्पताल बैंक चौक बाजार बाज़ार गाँव गांव
+    फ्लैट फ़्लैट प्लॉट गली सेक्टर रोड सड़क नगर कॉलोनी कालोनी मोहल्ला मंदिर स्कूल अस्पताल बैंक चौक बाजार बाज़ार गाँव गांव
     தெரு சாலை நகர் காலனி பிளாட் பிளாக் கோவில் கோயில் பள்ளி மருத்துவமனை வங்கி சந்து`),
 );
