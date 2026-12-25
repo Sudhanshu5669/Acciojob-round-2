@@ -2,16 +2,34 @@
 
 A chat agent that contacts customers after a failed delivery, agrees a fix with them, and writes it back to Dellivery's transport system (TMS) exactly once.
 
-India AI Open, Round 2, FDE Build. See the [discovery note](docs/discovery.md) and [how the TMS behaves](docs/tms-notes.md).
+India AI Open, Round 2, FDE Build. See [how it works](ARCHITECTURE.md), the [discovery note](docs/discovery.md) and [how the TMS behaves](docs/tms-notes.md).
+
+## Try it
+
+- **Be the customer:** open the home page, describe a failed delivery, and answer the agent in English, Hindi, Hinglish or Tamil.
+- **Be the desk:** open `/console` and sign in.
+
+| Test login | Password | Role |
+|---|---|---|
+| `fatima` | `ndr-desk-demo` | NDR desk |
+| `ritu` | `ops-head-demo` | Ops head |
+
+All customer data comes from the TMS sandbox and is made up.
 
 ## Status
 
-| Feature | State |
-|---|---|
-| TMS client: retries, backoff, rate limit, pagination | Working, tested against the live sandbox |
-| Write-back: one booking even when the TMS loses its response | Working, tested against the live sandbox |
-| Shipment timeline | Write events are stored; no screen yet |
-| Conversation agent, grader endpoints, ops console | Not started |
+| | Feature | State |
+|---|---|---|
+| M1 | [Discovery note](docs/discovery.md) | Done |
+| M2 | TMS client: retries, backoff, rate limit, pagination, idempotent writes | Done |
+| M3 | Agent: opens by failure reason, 4 languages, slot, address with pincode check and landmark, prepaid, return, confirms back, one reminder, polite close | Done |
+| M4 | Write-back, and a timeline for each shipment | Done |
+| M5 | Ops console: live list, filters, chat view, takeover, metrics | Done |
+| M6 | Personal data masked before the AI and kept out of logs, no money promises, STOP | Done |
+| G1 | [Evaluation](docs/eval-results.md) on the 300 sample chats, and AI cost per rescue | Done |
+| G2 | Settings per brand: tone, allowed actions, languages (`src/agent/brands.ts`) | Done, changed in code, no screen |
+| Bonus | Pincode serviceability check. Replies in Hindi and Tamil script | Done |
+| Bonus | Outbound voice call | Not built |
 
 ## Setup
 
@@ -19,12 +37,21 @@ Needs Node 22 or newer.
 
 ```bash
 npm install
-cp .env.example .env   # then add your TMS key
+cp .env.example .env   # add your TMS key and OpenAI key
 npm run dev            # http://localhost:3000
-npm test
 ```
 
-With no `DATABASE_URL`, the app uses an embedded Postgres stored in `.data/`.
+With no `DATABASE_URL`, the app uses an embedded Postgres stored in `.data/`. On first start it opens a chat for every open failed delivery in your sandbox. Set `POLL_MINUTES=0` to skip that.
+
+| Command | What it does |
+|---|---|
+| `npm test` | All tests. Needs no keys or network |
+| `npm run eval` | Plays 336 labelled chats through the real AI and a fake TMS. Takes about a minute and costs about ₹6 |
+| `npm run smoke -- https://your-app` | Plays the grader against a running app, then checks the real TMS |
+
+## Deploying
+
+Any host that keeps one Node process running will do. Build with `npm run build`, start with `npm start`, and use `/healthz` as the health check. Set the variables in `.env.example`; `NODE_ENV=production` makes the important ones compulsory. Run **one** instance only (see [trade-offs](ARCHITECTURE.md#trade-offs)).
 
 ## Files from the client
 
@@ -38,3 +65,7 @@ With no `DATABASE_URL`, the app uses an embedded Postgres stored in `.data/`.
 |---|---|---|
 | 23 Dec | Claude Code | Testing the TMS sandbox, drafting the discovery and TMS notes |
 | 24 Dec | Claude Code | Planning; writing the TMS client, write-back, fake TMS and tests |
+| 25 Dec | Claude Code | Writing the agent, masking, conversation service, web pages, tests, evaluation and docs |
+| In the product | OpenAI `gpt-6-luna` | Reading customer messages into a form. It never writes replies or decides actions |
+
+Checked by running it: 300 sample chats and 36 harder ones against the real model, and live chats against the TMS sandbox. That turned up problems reading the code had not, such as an address without a pincode reaching the AI unmasked, and "don't bother me" being treated as an opt-out.
