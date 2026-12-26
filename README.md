@@ -6,8 +6,10 @@ India AI Open, Round 2, FDE Build. See [how it works](ARCHITECTURE.md), the [dis
 
 ## Try it
 
-- **Be the customer:** open the home page, describe a failed delivery, and answer the agent in English, Hindi, Hinglish or Tamil.
-- **Be the desk:** open `/console` and sign in.
+**Live app:** https://acciojob-round-2-production.up.railway.app
+
+- **Be the customer:** open the [home page](https://acciojob-round-2-production.up.railway.app), describe a failed delivery, and answer the agent in English, Hindi, Hinglish or Tamil.
+- **Be the desk:** open [`/console`](https://acciojob-round-2-production.up.railway.app/console) and sign in.
 
 | Test login | Password | Role |
 |---|---|---|
