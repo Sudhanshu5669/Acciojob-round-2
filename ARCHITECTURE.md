@@ -9,7 +9,7 @@ flowchart LR
   Chat[Customer chat page] <--> Service
   Graders[Grader endpoints] <--> Service
   Console[Ops console] <--> Service
-  Service --> Mask[Mask personal data] --> AI[OpenAI<br/>fills in a form]
+  Service --> Mask[Mask personal data] --> AI[OpenAI<br/>OpenRouter fallback if configured]
   AI --> Agent[Agent rules<br/>decide the next step]
   Agent --> Replies[Pre-written replies<br/>in 4 languages]
   Agent -- "only after the customer says yes" --> WriteBack[Write-back]
@@ -26,6 +26,10 @@ flowchart LR
 4. **Decide** in ordinary code: ask for what is missing, correct a Sunday, read it back, or act (`src/agent/agent.ts`).
 5. **Write** to the TMS, but only if the customer said yes to exactly what we read back (`src/tms/write-back.ts`).
 6. **Reply** with a pre-written sentence in the customer's language (`src/agent/replies.ts`).
+
+## Model availability and cost
+
+With an OpenRouter key, the reader tries OpenAI once with an 8-second timeout. On an error, timeout or invalid form, it calls OpenRouter with the masked message and uses OpenRouter for the next 30 seconds before trying OpenAI again. The free endpoint has a 12-second timeout. Both providers use the same JSON schema. If the reader cannot interpret the message, the desk takes over. The console prices only OpenAI tokens.
 
 ## Never booking twice
 

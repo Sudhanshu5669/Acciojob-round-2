@@ -4,6 +4,8 @@ export interface Config {
   tmsBaseUrl: string;
   tmsApiKey: string;
   openAiKey: string;
+  openRouterKey?: string;
+  openRouterModel: string;
   aiModel: string;
   usdPerMillionInput: number;
   usdPerMillionOutput: number;
@@ -38,6 +40,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     tmsBaseUrl: env.TMS_BASE_URL || "https://d2fx6o52qv8n2b.cloudfront.net",
     tmsApiKey: required("TMS_API_KEY"),
     openAiKey: required("OPENAI_API_KEY"),
+    openRouterKey: env.OPENROUTER_API_KEY?.trim() || undefined,
+    openRouterModel: env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-super-vl:free",
     aiModel: env.AI_MODEL || "gpt-6-luna",
     usdPerMillionInput: number("AI_USD_PER_MILLION_INPUT", 0.1),
     usdPerMillionOutput: number("AI_USD_PER_MILLION_OUTPUT", 0.5),

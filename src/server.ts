@@ -1,5 +1,5 @@
 import { buildApp, webhookPath } from "./app.js";
-import { openAiReader } from "./agent/understand.js";
+import { configuredReader } from "./agent/understand.js";
 import { loadConfig } from "./config.js";
 import { TmsAccounts } from "./conversations/accounts.js";
 import { Intake } from "./conversations/intake.js";
@@ -14,7 +14,7 @@ const accounts = new TmsAccounts(db, config.tmsBaseUrl, secrets);
 const account = await accounts.forKey(config.tmsApiKey);
 const service = new ConversationService({
   db, accounts, secrets,
-  understand: openAiReader({ apiKey: config.openAiKey, model: config.aiModel }),
+  understand: configuredReader(config),
   reminderAfterMs: config.reminderMinutes * 60_000,
 });
 const intake = new Intake(db, service, account, (message, detail) => app.log.info(detail, message));

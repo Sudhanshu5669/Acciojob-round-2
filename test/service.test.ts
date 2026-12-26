@@ -64,6 +64,22 @@ test("a full rescue, with the timeline to show for it", async () => {
   ]);
 });
 
+test("only OpenAI tokens contribute to the estimated cost", async () => {
+  service = new ConversationService({
+    db, accounts: new TmsAccounts(db, "http://tms.test", secrets, tms.fetch), secrets, now: () => clock,
+    understand: async (message, context) => {
+      const result = await understand(message, context);
+      result.usage.provider = message === "yes" ? "openai" : "openrouter";
+      return result;
+    },
+  });
+  const id = await begin("A1");
+  await service.receive(id, "tomorrow evening");
+  expect(await row(id)).toMatchObject({ input_tokens: 0, output_tokens: 0 });
+  await service.receive(id, "yes");
+  expect(await row(id)).toMatchObject({ outcome: "reattempt", input_tokens: 1000, output_tokens: 100 });
+});
+
 test("a yes that repeats the saved day and time books it", async () => {
   script["yes, tomorrow evening"] = { answer: "yes", date: "2026-12-26", slot: "evening" };
   const id = await begin("A1");

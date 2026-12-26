@@ -45,9 +45,12 @@ npm run dev            # http://localhost:3000
 
 With no `DATABASE_URL`, the app uses an embedded Postgres stored in `.data/`. On first start it opens a chat for every open failed delivery in your sandbox. Set `POLL_MINUTES=0` to skip that.
 
+The app and evaluation use OpenAI by default. Set `OPENROUTER_API_KEY` to fall back to NVIDIA Nemotron 3.5 Super VL free if OpenAI fails. Only model IDs ending in `:free` are accepted for OpenRouter. Free providers may retain masked requests under their data policies.
+
 | Command | What it does |
 |---|---|
 | `npm test` | All tests. Needs no keys or network |
+| `node --import tsx scripts/check-router.ts` | Try four synthetic delivery requests against OpenRouter with OpenAI simulated as unavailable |
 | `npm run eval` | Plays 336 labelled chats through the real AI and a fake TMS. Takes about a minute and costs about ₹6 |
 | `npm run eval -- edge` | Runs the separate [50 edge cases](eval/edge_cases.jsonl) with the configured AI and a fake TMS. Prints results without changing the baseline report |
 | `npm run smoke -- https://your-app` | Plays the grader against a running app, then checks the real TMS |
@@ -80,6 +83,7 @@ Any host that keeps one Node process running will do. Build with `npm run build`
 | 24 Dec | Claude Code | Planning; writing the TMS client, write-back, fake TMS and tests |
 | 25 Dec | Claude Code | Writing the agent, masking, conversation service, web pages, tests, evaluation and docs |
 | 26 Dec | Claude Code | Running the 50 edge cases and fixing what they exposed |
-| In the product | OpenAI `gpt-6-luna` | Reading customer messages into a form. It never writes replies or decides actions |
+| 26 Dec | Codex | Integrated the optional OpenRouter fallback and tested provider switching locally |
+| In the product | OpenAI `gpt-6-luna`, OpenRouter (optional fallback) | Interpret masked customer messages. Application code selects actions and replies |
 
 Checked by running it: 300 sample chats and 36 harder ones against the real model, and live chats against the TMS sandbox. That turned up problems reading the code had not, such as an address without a pincode reaching the AI unmasked, and "don't bother me" being treated as an opt-out. The edge cases added two more: masking hid requests for a person in Hindi and Tamil, and "yes, tomorrow evening" was asked again instead of booked.

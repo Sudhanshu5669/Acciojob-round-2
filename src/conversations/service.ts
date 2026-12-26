@@ -201,7 +201,9 @@ export class ConversationService {
 
     conversation.state = turn.state;
     const replies = conversation.status === "human" ? [] : turn.replies;
-    await this.save(conversation, { replies, handover: turn.handover, events: turn.events, usage: understood.usage });
+    // The console and evaluation price these counters at the OpenAI rate.
+    const usage = understood.usage.provider === "openrouter" ? undefined : understood.usage;
+    await this.save(conversation, { replies, handover: turn.handover, events: turn.events, usage });
     if (turn.state.waitingFor.length > 0) this.tenantsWithPendingWrites.add(conversation.tenant);
     if (turn.state.optedOut && conversation.source === "feed") await this.optOutPhone(conversation);
     return replies;

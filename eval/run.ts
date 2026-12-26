@@ -9,7 +9,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { PHRASES } from "../src/agent/replies.js";
 import { addDays, istNow } from "../src/agent/calendar.js";
-import { openAiReader, type Language, type Understand } from "../src/agent/understand.js";
+import { configuredReader, type Language, type Understand } from "../src/agent/understand.js";
 import { loadConfig } from "../src/config.js";
 import { TmsAccounts } from "../src/conversations/accounts.js";
 import { ConversationService } from "../src/conversations/service.js";
@@ -50,13 +50,15 @@ const config = loadConfig();
 const db = await openDb(undefined);
 const tms = new FakeTms();
 const secrets = new Secrets("evaluation-only-secret");
-const readWithAi = openAiReader({ apiKey: config.openAiKey, model: config.aiModel });
+const readWithAi = configuredReader(config);
+let routerCalls = 0;
 let aiCalls = 0;
 let aiMs = 0;
 const understand: Understand = async (message, context) => {
   const began = Date.now();
   const result = await readWithAi(message, context);
   if (result.usage.inputTokens > 0) {
+    if (result.usage.provider === "openrouter") routerCalls++;
     aiCalls++;
     aiMs += Date.now() - began;
   }
@@ -174,7 +176,8 @@ const print = (line = "") => {
 const percent = (part: number, whole: number) => `${((100 * part) / whole).toFixed(1)}%`;
 
 print(`# Evaluation results\n`);
-print(`Model \`${config.aiModel}\`, run on ${new Date().toISOString().slice(0, 10)} with \`npm run eval\`. A chat passes only if the TMS ends up exactly right and the reply is in the customer's language.\n`);
+const models = config.openRouterKey ? `${config.aiModel} with fallback to ${config.openRouterModel}` : config.aiModel;
+print(`Model \`${models}\`, run on ${new Date().toISOString().slice(0, 10)} with \`npm run eval\`. A chat passes only if the TMS ends up exactly right and the reply is in the customer's language.\n`);
 let failures = 0;
 for (const { name, samples } of sets) {
   const outcomes: Outcome[] = new Array(samples.length);
@@ -206,7 +209,8 @@ for (const { name, samples } of sets) {
   }
   print();
 }
-print(`Average AI response: ${(aiMs / aiCalls / 1000).toFixed(1)} s over ${aiCalls} calls.`);
+print(`Successful calls by provider: OpenRouter ${routerCalls}, OpenAI ${aiCalls - routerCalls}.`);
+if (aiCalls) print(`Average AI response: ${(aiMs / aiCalls / 1000).toFixed(1)} s over ${aiCalls} calls.`);
 if (!onlyHard && !onlyEdge) writeFileSync("docs/eval-results.md", `${report.join("\n")}\n`);
 await db.close();
 process.exit(failures > 0 ? 1 : 0);
